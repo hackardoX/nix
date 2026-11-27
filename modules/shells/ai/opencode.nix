@@ -140,6 +140,7 @@
           };
         };
         cli = {
+          animations = true;
           tabs.mode = "off";
           prompt.image_preview = true;
           session.image_preview = true;
