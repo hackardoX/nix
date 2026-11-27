@@ -6,15 +6,7 @@
 }:
 {
   configurations.nixos.HomeLab.module =
-    nixosArgs:
-    let
-      wifiNetworks = [
-        {
-          ssid = "Livebox-0670_2GEXT";
-          secretName = "wifi/password";
-        }
-      ];
-    in
+    nixosArgs@{ pkgs, ... }:
     {
       networking = {
         hostName = config.flake.meta.hosts.HomeLab.hostName;
@@ -51,49 +43,68 @@
         };
       };
 
-      sops.secrets = builtins.listToAttrs (
-        map (network: {
-          name = network.secretName;
-          value = {
-            sopsFile = "${inputs.self}/secrets/hosts/HomeLab/secrets.yaml";
-            group = "wheel";
-          };
-        }) wifiNetworks
-      );
+      # The whole file is decrypted: sops-nix cannot extract list items, and the
+      # SSIDs are encrypted too, so the service below reads them at runtime.
+      sops.secrets.wifi = {
+        sopsFile = "${inputs.self}/secrets/hosts/HomeLab/secrets.yaml";
+        key = "";
+        format = "yaml";
+        group = "wheel";
+      };
 
       systemd.services.setup-iwd-wifi = {
         description = "Configure iwd WiFi PSK from sops-nix secrets";
         wantedBy = [ "multi-user.target" ];
+        path = [ pkgs.yq-go ];
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
         };
-        # TODO: optimize this to iterate over the list instead of generating a script per network
-        script = lib.concatMapStringsSep "\n" (n: ''
-          secret_path="${nixosArgs.config.sops.secrets."${n.secretName}".path}"
-          psk_file="/var/lib/iwd/${n.ssid}.psk"
+        script = ''
+          set -euo pipefail
 
-          if [ ! -f "$secret_path" ]; then
-            echo "WiFi secret not available. Skipping iwd PSK setup for ${n.ssid}."
+          secrets_file="${nixosArgs.config.sops.secrets.wifi.path}"
+
+          if [ ! -f "$secrets_file" ]; then
+            echo "WiFi secrets not available. Skipping iwd PSK setup."
             exit 0
           fi
 
-          new_pass=$(cat "$secret_path")
-          current_pass=$(grep -oP '^Passphrase=\K.*' "$psk_file" 2>/dev/null || true)
+          # iwd names the file after the SSID, or "=<hex>" if the SSID holds
+          # anything but letters, digits, space, "-" and "_".
+          plain_ssid='^[A-Za-z0-9 _-]+$'
+          psk_name() {
+            if [[ "$1" =~ $plain_ssid ]]; then
+              printf '%s' "$1"
+            else
+              printf '=%s' "$(printf '%s' "$1" | od -An -vtx1 | tr -d ' \n')"
+            fi
+          }
 
-          if [ "$current_pass" = "$new_pass" ]; then
-            echo "WiFi password for ${n.ssid} is unchanged."
-            exit 0
-          fi
+          count=$(yq '.wifi | length' "$secrets_file")
+          for ((i = 0; i < count; i++)); do
+            ssid=$(yq ".wifi[$i].ssid // \"\"" "$secrets_file")
+            new_pass=$(yq ".wifi[$i].password // \"\"" "$secrets_file")
 
-          install -Dm600 /dev/null "$psk_file"
-          cat > "$psk_file" << EOF
-          [Security]
-          Passphrase=$new_pass
-          EOF
+            if [ -z "$ssid" ] || [ -z "$new_pass" ]; then
+              echo "WiFi entry $i has no ssid or password. Skipping."
+              continue
+            fi
 
-          echo "WiFi PSK for ${n.ssid} updated. iwd will use it on next connection attempt."
-        '') wifiNetworks;
+            psk_file="/var/lib/iwd/$(psk_name "$ssid").psk"
+            current_pass=$(grep -oP '^Passphrase=\K.*' "$psk_file" 2>/dev/null || true)
+
+            if [ "$current_pass" = "$new_pass" ]; then
+              echo "WiFi password for entry $i is unchanged."
+              continue
+            fi
+
+            install -Dm600 /dev/null "$psk_file"
+            printf '[Security]\nPassphrase=%s\n' "$new_pass" > "$psk_file"
+
+            echo "WiFi PSK for entry $i updated. iwd will use it on next connection attempt."
+          done
+        '';
       };
     };
 }
