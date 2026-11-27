@@ -52,6 +52,9 @@
           [daemon]
           enabled = true
           autostart = true
+
+          [threads]
+          capture = true
         '';
       };
 
