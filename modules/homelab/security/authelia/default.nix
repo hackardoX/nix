@@ -44,6 +44,10 @@ in
               log.level = "info";
               server = {
                 address = "tcp://127.0.0.1:${toString autheliaPort}";
+                buffers = {
+                  read = 16384;
+                  write = 16384;
+                };
                 endpoints = {
                   authz = {
                     forward-auth = {
