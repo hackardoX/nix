@@ -12,7 +12,7 @@ let
 
   hosts = config.flake.meta.reverse-proxy.hosts;
   reverseProxyPort = config.flake.meta.reverse-proxy.ports.sure-finance;
-  sureFinanceImage = "ghcr.io/we-promise/sure:0.7.3@sha256:12361b7b309f867002b8a1f54200607ca1a321e1b57cf21890caaf83602c3cd0";
+  sureFinanceImage = "ghcr.io/we-promise/sure:0.7.6-hotfix.2@sha256:08f4fb26cedd0e5743792178ee744c1ea8b3ccd8cd9da1941ffc3ba7ef16ae6c";
   sureFinancePort = 3000;
   sureFinanceDbName = "sure_production";
   sureFinanceDbUser = "sure_user";
@@ -184,6 +184,7 @@ in
         OIDC_REDIRECT_URI = "https://${hosts.finance}/auth/openid_connect/callback";
         OIDC_BUTTON_LABEL = "Sign in with Authelia";
         OPENAI_MODEL = "lumo-max";
+        OPENAI_REQUEST_TIMEOUT = "180";
         OPENAI_URI_BASE = config.flake.meta.aiProviders.lumo.endpoint;
         ONBOARDING_STATE = "closed";
         POSTGRES_USER = sureFinanceDbUser;
