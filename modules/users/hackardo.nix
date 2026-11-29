@@ -90,6 +90,7 @@
     services.rclone.remotes = [
       "koofr"
       "gdrive"
+      "proton-drive"
     ];
     home.username = config.flake.meta.users.hackardo.name;
     home.stateVersion = "24.11";
