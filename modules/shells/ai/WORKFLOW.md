@@ -103,15 +103,18 @@ OpenViking is a context database (`viking://` URIs), `openviking.nix`. Both Open
 
 ## Figma (design files)
 
-Figma's official remote MCP is in `figma.nix`, shared through `programs.mcp` by OpenCode and Claude Code.
+Figma's official desktop MCP is in `figma.nix`, shared through `programs.mcp` by OpenCode and Claude Code. It runs inside the Figma desktop app at `http://127.0.0.1:3845/mcp`. The server is `disabled` in OpenCode until you enable it.
 
-- Auth is OAuth in the browser on first use. No token is stored in the config.
+- Prerequisites: the Figma desktop app, open with a Design file of a team where you have a Dev or Full seat on a paid plan. The server stops when the app closes.
+- Enable it per app session with Quick Actions (⌘/ or ⌘K) > "Enable desktop MCP server". Figma's docs still describe an older Dev Mode button; Figma staff say it was replaced by "Connect to AI agent", which lists remote-server presets only. Taken from Figma forum answers, not verified here.
+- No auth in the config: no OAuth, no token. The server uses the app's signed-in session.
 - Unsandboxed OpenCode asks for every `figma_*` call. The sandbox allows them, as it does shell and edit (`programs.nono.relaxedActions`, applied in `sandbox/opencode.nix`). Sandboxed Claude runs with `bypassPermissions`; unsandboxed Claude keeps its default prompts.
-- Hosts: `mcp.figma.com`, `www.figma.com`, `api.figma.com`. Not verified: Figma's OAuth metadata could not be fetched, so the authorization and token hosts are a guess.
-- Not verified in the sandbox: the OAuth callback port (OpenCode has `open_port_range`, the Claude profile has none) and token storage (the Keychain is denied).
+- Sandbox: port 3845 is below the harnesses' `open_port_range` (49152-65535), so `figma.nix` adds `network.open_port = [ 3845 ]` to the opencode and claude-code profiles. nono's `open_port` is connect and bind, so a sandboxed process could also listen on 3845 while the Figma app is not running. No external host is needed for the MCP itself.
+- Not verified:
+  - That the grant works at runtime (nothing listened on 3845 when this was written, and the sandbox could not be tested against the app).
+  - The "Local server" image setting of the Figma app returns localhost links to images; those may use another port that the sandbox blocks.
 - Accepted risks:
-  - Sandboxed agents can write to Figma without a prompt. A prompt-injected agent could write data it can read into a Figma file or comment. This is an exfiltration path the user accepted; the instructions say never to do it.
-  - The MCP OAuth token probably sits in a directory the session can read (the OpenCode data dir, the sandboxed Claude config dir). Not verified.
+  - The desktop server cannot write to the canvas. Per Figma's docs, `add_code_connect_map` is the only write tool, and it writes Code Connect mappings. Sandboxed agents can call it without a prompt.
   - The `figma_*` allow applies to every agent, `explore` and `main` included.
 
 ## What the sandbox enforces
