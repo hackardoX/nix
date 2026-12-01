@@ -29,6 +29,15 @@ in
     widget = config.flake.lib.beszel.mkWidget {
       systemId = "HomeLab";
     };
+    # The browser loads the iframe, not Homepage, so src is the public URL.
+    # The Caddy vhost below must allow Homepage to frame it.
+    widgets = [
+      {
+        type = "iframe";
+        name = "Beszel";
+        src = "https://${hosts.monitoring}";
+      }
+    ];
   };
 
   flake.meta.oidc-clients.beszel = {
@@ -61,7 +70,16 @@ in
     ];
 
     services.caddy.virtualHosts."${hosts.monitoring}" = {
+      # Homepage embeds the hub in an iframe. reverse_proxy_common sets
+      # X-Frame-Options SAMEORIGIN and frame-ancestors 'self', which block
+      # that, so this lets the Homepage origin frame it. Keep it above the
+      # imports: Caddy applies deferred header changes from the last handler
+      # to the first, so the one listed first wins.
       extraConfig = ''
+        header {
+          -X-Frame-Options
+          Content-Security-Policy "frame-ancestors 'self' https://${hosts.homepage}; base-uri 'self'; object-src 'none'"
+        }
         import auth_protected
         import reverse_proxy_common
         reverse_proxy localhost:${toString beszelHubPort}
