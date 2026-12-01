@@ -8,7 +8,7 @@
       customType: "regex",
       managerFilePatterns: ["/^modules/homelab/.*\\.nix$/"],
       matchStrings: [
-        'image = "(?<depName>[^"]+?)(:(?<currentValue>[^@"]+))?(?:@(?<currentDigest>sha256:[a-f0-9]+))?";',
+        '\\w*[iI]mage = "(?<depName>[^"]+?)(:(?<currentValue>[^@"]+))?(?:@(?<currentDigest>sha256:[a-f0-9]+))?";',
       ],
       datasourceTemplate: "docker",
       versioningTemplate: "docker",
@@ -21,10 +21,11 @@
       allowedVersions: "!/(?i)(alpha|beta|rc\\d*|preview|unstable|nightly|edge|canary|snapshot)/",
     },
     {
-      description: "imresamu/postgis encodes its real version after the first hyphen (e.g. 17-3.6-bookworm), so strict docker versioning can't detect upgrades; fall back to loose versioning for this image",
+      description: "imresamu/postgis encodes its real version after the first hyphen (e.g. 17-3.6-bookworm), so strict docker versioning can't detect upgrades; fall back to loose versioning for this image. Loose versioning ignores the variant, so only allow <major>-<postgis>-alpine tags: otherwise it proposes the Debian ones (17-recent-postgis...-bookworm) and the pinned alpine tag silently changes base image",
       matchManagers: ["custom.regex"],
       matchPackageNames: ["/imresamu\\/postgis/"],
       versioning: "loose",
+      allowedVersions: "/^\\d+-[0-9.]+-alpine$/",
     },
     {
       description: "Label update type so workflows can target them (AI review gates on major+dependencies)",
