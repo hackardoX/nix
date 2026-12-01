@@ -58,7 +58,18 @@
       # `<shell> -c <command>`). direnv prints nothing for a blocked .envrc and cannot allow one
       # here, so the shell then starts without the project environment.
       direnvShell = pkgs.writeShellScript "opencode-direnv-shell" ''
+        # nono puts its command shims (git, glab, workmux) first on PATH. A project environment can
+        # replace PATH or put its own tools before them, so put them back in front.
+        shims=
+        IFS=:
+        for dir in $PATH; do
+          case $dir in
+            */nono-shim-* | */nono-tool-sandbox-*) shims=''${shims:+$shims:}$dir ;;
+          esac
+        done
+        unset IFS
         eval "$(${lib.getExe pkgs.direnv} export bash 2>/dev/null)" || true
+        if [ -n "$shims" ]; then PATH=$shims:$PATH; fi
         # OpenCode passes +o nomatch to zsh itself (unmatched globs stay literal, as in bash).
         if [ "''${1-}" = -c ]; then
           shift
@@ -154,15 +165,17 @@
           TMPDIR="$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)"
           export TMPDIR
 
-          # The variables a login shell has: PATH, SSH_AUTH_SOCK (the git broker's ssh credential reads
-          # it from nono's environment), API keys, and the secrets this file reads from the sops files.
+          # Start through zsh, which reads /etc/zshenv and ~/.zshenv like any shell: nix-darwin's PATH
+          # (node, npx and the tools of the nix profiles; launchd's PATH has none of them) and NIX_*
+          # variables, and Home Manager's session variables (SSH_AUTH_SOCK, which the git broker's ssh
+          # credential reads from nono's environment, API keys, and the secrets read from the sops
+          # files). The guards zsh sets there also stop the tool shells from resetting the PATH that
+          # nono prefixes with its command shims (git, glab, workmux). The session variables are
+          # sourced again for hosts without programs.zsh (a no-op when ~/.zshenv already did).
           # nono's deny_vars still keeps tokens and passwords out of the sandboxed children.
-          set +eu
-          # shellcheck source=/dev/null
-          . ${hmArgs.config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh
-          set -eu
-
-          exec ${cfg.launchers.opencode-service}
+          exec /bin/zsh -c '. "$1"; shift; exec "$@"' zsh \
+            ${hmArgs.config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh \
+            ${cfg.launchers.opencode-service}
         '';
       };
 
