@@ -24,19 +24,40 @@
 
       profilePath = name: hmArgs.config.sops.templates."nono-${name}.json".path;
 
-      worktreesDir = pkgs.writeShellScriptBin "workmux-worktrees-dir" ''
-        root=$(${lib.getExe pkgs.git} rev-parse --path-format=absolute --git-common-dir) || { echo /var/empty; exit; }
-        dir=${hmArgs.config.xdg.stateHome}/workmux/worktrees/$(basename "$(dirname "$root")")
-        mkdir -p "$dir"
-        echo "$dir"
-      '';
-
-      # The session may start in a subdirectory (e.g. project/calendar/web). Brokered git run by
-      # workmux works in the checkout root (`workmux merge` runs `git switch main` there), and
-      # nono limits it to what the session can write, so the root must be granted too.
+      # The standalone lane may start outside the trusted roots, in a subdirectory (e.g.
+      # project/calendar/web). Brokered git run by workmux works in the checkout root
+      # (`workmux merge` runs `git switch main` there), and nono limits it to what the session can
+      # write, so the root must be granted too.
       toplevelDir = pkgs.writeShellScriptBin "workmux-toplevel-dir" ''
         ${lib.getExe pkgs.git} rev-parse --show-toplevel 2>/dev/null || echo /var/empty
       '';
+
+      # nono's terminal approval backend reads /dev/tty, which a launchd service lacks, so there every
+      # `approve` rule would be denied. Moves the rules into `allow`; `deny` rules and defaults stay.
+      # An edge can be a plain string ("deny"), or have no invocation_policy (a sandbox only).
+      allowApproved =
+        policy:
+        removeAttrs policy [ "approve" ]
+        // lib.optionalAttrs (policy ? approve) { allow = (policy.allow or [ ]) ++ policy.approve; };
+
+      approveToAllow =
+        policies:
+        policies
+        // lib.optionalAttrs (policies ? commands) {
+          commands = lib.mapAttrs (
+            _: command:
+            command
+            // lib.optionalAttrs (command ? from) {
+              from = lib.mapAttrs (
+                _: edge:
+                if edge ? invocation_policy then
+                  edge // { invocation_policy = allowApproved edge.invocation_policy; }
+                else
+                  edge
+              ) command.from;
+            }
+          ) policies.commands;
+        };
 
       # Prints the profile as pretty JSON with sops placeholders instead of secret values, so it can
       # be shared with someone who does not use nix. The placeholders are hashes, not secrets.
@@ -114,9 +135,12 @@
             # .git file that points gitdir: at a session-controlled config (fsmonitor,
             # hooksPath). .workmux.yaml/.yml would run pane commands and hooks when the user
             # later runs workmux.
-            # OpenCode's sandbox config dir (OPENCODE_CONFIG_DIR, built by sandbox/opencode.nix) is a
-            # real dir in the writable state dir: without this the session could replace its links
-            # (e.g. set session.permissions autoaccept). Home Manager writes it from outside.
+            # OpenCode's config dirs (OPENCODE_CONFIG_DIR, built by sandbox/opencode.nix: sandbox-config
+            # for the standalone lane, service-config for the shared service) are real dirs in the
+            # writable state dir: without this the session could replace its links (e.g. set
+            # session.permissions autoaccept). Home Manager writes them from outside.
+            # OpenCode's own project config (opencode.json(c), .opencode/) is denied like .claude: the
+            # shared service loads it for every checkout and the TUI client runs its plugins unsandboxed.
             # The last rule re-allows the cache dir (Seatbelt: the last matching rule wins): tools
             # create these names there as plain files and links, e.g. Bazel's execroot symlink
             # forest links the workspace's .claude and .git. Nothing in a cache is run unsandboxed.
@@ -130,28 +154,41 @@
               ''(deny file-write* (regex #"/${anyCase "\\.workmux\\.y"}(${anyCase "a"})?${anyCase "ml"}$"))''
               ''(deny file-write* (regex #"/${anyCase "\\.git"}(/.*)?$"))''
               ''(deny file-write* (regex #"/${anyCase "opencode/sandbox-config"}(/.*)?$"))''
+              ''(deny file-write* (regex #"/${anyCase "opencode/service-config"}(/.*)?$"))''
+              ''(deny file-write* (regex #"/${anyCase "opencode\\.json"}(${anyCase "c"})?$"))''
+              ''(deny file-write* (regex #"/${anyCase "\\.opencode"}(/.*)?$"))''
               ''(allow file-write* (subpath "${hmArgs.config.xdg.cacheHome}"))''
             ];
           }
           // lib.optionalAttrs (cfg.commandPolicies != { }) {
-            command_policies = cfg.commandPolicies;
+            command_policies =
+              if a.autoApprove then approveToAllow cfg.commandPolicies else cfg.commandPolicies;
           }
         ) a.extra;
     in
     {
       config = {
+        # Every project under the two roots (the nix repo included) and every workmux worktree. Passed as
+        # launcher flags, not in the profile. The shared OpenCode service serves every project, so it
+        # needs all of them.
+        programs.nono.trustedRoots = [
+          "${hmArgs.config.home.homeDirectory}/GitHub"
+          "${hmArgs.config.home.homeDirectory}/GitLab"
+          "${hmArgs.config.xdg.stateHome}/workmux/worktrees"
+        ];
+
         programs.nono.launchers = lib.mapAttrs (
           name: a:
           pkgs.writeShellScript "nono-${name}" ''
-            export WM_WORKTREES=$(${lib.getExe worktreesDir})
             export WM_TOPLEVEL=$(${lib.getExe toplevelDir})
-            exec ${nono}/bin/nono run --silent --profile ${profilePath name} --allow-cwd -- ${a.command} "$@"
+            exec ${nono}/bin/nono run --silent --profile ${profilePath name} --allow-cwd ${
+              lib.concatMapStringsSep " " (d: "--allow ${lib.escapeShellArg d}") cfg.trustedRoots
+            } -- ${a.command} "$@"
           ''
         ) cfg.harnesses;
 
         home.packages = [
           nono
-          worktreesDir
           toplevelDir
         ]
         ++ lib.mapAttrsToList (name: _: profileExporter name) cfg.harnesses;

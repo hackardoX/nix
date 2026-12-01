@@ -148,7 +148,8 @@
       # `git -c submodule.recurse=false ...`, so `-c` is the one session deny dropped here.
       gitNestedDenies = lib.filter (d: (d.argv.contains or [ ]) != [ "-c" ]) gitSessionDenies;
 
-      # Push asks the user in the terminal every time. `contains` also matches
+      # Push asks the user in the terminal every time (the shared service has no terminal: its profile
+      # turns every approve rule into allow, see `autoApprove` in meta.nix). `contains` also matches
       # `git stash push`, which prompts too. Not matched: a remote-side
       # `--receive-pack=<cmd>` (one token), so read the prompt before approving.
       gitPushApprove = [ { argv.contains = [ "push" ]; } ];

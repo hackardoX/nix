@@ -107,7 +107,8 @@
             agents = lib.optionalAttrs sandboxedOpencode {
               opencode-sandboxed = {
                 type = "opencode";
-                command = "${hmArgs.config.programs.nono.launchers.opencode}";
+                # Attaches to the sandboxed shared service (standalone sandbox outside the trusted roots).
+                command = "${hmArgs.config.programs.nono.opencodeClient}/bin/opencode-client";
               };
             };
           };
