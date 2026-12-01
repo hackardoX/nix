@@ -7,8 +7,6 @@ let
 
   # Hosts without a Caddy virtual host on HomeLab-CI, on purpose.
   vhostExceptions = {
-    # No vhost yet; its module lives in services/_monitoring, which is not loaded.
-    grafana = "no Caddy vhost";
     # Served through the Cloudflare tunnel, not Caddy.
     ssh = "served by the Cloudflare tunnel";
   };
