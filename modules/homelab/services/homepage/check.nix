@@ -8,23 +8,19 @@ let
 
   # --- homepage-proxy-ports ----------------------------------------------
 
-  proxyOf = h: h.services.homelab-docker-socket-proxy or { enable = false; };
-  enabledProxyPorts = lib.concatLists (
+  # A user runs the proxy when it imports the module, which defines its port.
+  proxyPorts = lib.concatLists (
     lib.mapAttrsToList (
       _: h:
-      let
-        proxy = proxyOf h;
-      in
-      lib.optional (proxy.enable or false) proxy.port
+      lib.optional (h.services ? homelab-docker-socket-proxy) h.services.homelab-docker-socket-proxy.port
     ) hmUsers
   );
 
   proxyFailures = lib.concatLists (
     lib.mapAttrsToList (
       name: svc:
-      lib.optional
-        (svc.dockerSocketProxyPort != null && !lib.elem svc.dockerSocketProxyPort enabledProxyPorts)
-        "homepage.services.${name}: dockerSocketProxyPort ${toString svc.dockerSocketProxyPort} matches no enabled services.homelab-docker-socket-proxy on HomeLab-CI"
+      lib.optional (svc.dockerSocketProxyPort != null && !lib.elem svc.dockerSocketProxyPort proxyPorts)
+        "homepage.services.${name}: dockerSocketProxyPort ${toString svc.dockerSocketProxyPort} matches no services.homelab-docker-socket-proxy on HomeLab-CI"
     ) homepageServices
   );
 

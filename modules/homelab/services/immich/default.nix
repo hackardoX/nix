@@ -145,14 +145,9 @@ in
       ];
       home.username = immichUser;
       home.stateVersion = "26.05";
-      services.homelab-beszel-agent = {
-        enable = true;
-        port = config.flake.meta.reverse-proxy.ports.beszel-agent-immich;
-      };
-      services.homelab-docker-socket-proxy = {
-        enable = true;
-        port = config.flake.meta.reverse-proxy.ports.immich-docker-socket-proxy;
-      };
+      services.homelab-beszel-agent.port = config.flake.meta.reverse-proxy.ports.beszel-agent-immich;
+      services.homelab-docker-socket-proxy.port =
+        config.flake.meta.reverse-proxy.ports.immich-docker-socket-proxy;
     };
 
     sops.secrets = {

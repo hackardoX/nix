@@ -15,8 +15,8 @@ let
   # Every container uses pasta networking, like the Beszel hub: the stack talks
   # over host loopback. Published ports (`ports`) are the way in, and the
   # `-T` entries in `network` are the way out (container loopback -> host
-  # loopback). A bridge network could not reach CrowdSec, which only listens on
-  # 127.0.0.1, and `host.containers.internal` does not map to host loopback.
+  # loopback). A bridge network has no such way out, so it could not scrape
+  # CrowdSec, which only listens on 127.0.0.1.
   grafanaPort = ports.grafana;
   grafanaContainerPort = 3000;
   prometheusPort = ports.prometheus;
@@ -319,19 +319,14 @@ in
         base
         backup
         podman-secrets
+        # The podman exporter reads this user's podman socket.
         homelab-podman-socket
         homelab-docker-socket-proxy
         homelab-beszel-agent
         homelab-monitoring
       ];
-      services.homelab-docker-socket-proxy = {
-        enable = true;
-        port = ports.monitoring-docker-socket-proxy;
-      };
-      services.homelab-beszel-agent = {
-        enable = true;
-        port = ports.beszel-agent-monitoring;
-      };
+      services.homelab-docker-socket-proxy.port = ports.monitoring-docker-socket-proxy;
+      services.homelab-beszel-agent.port = ports.beszel-agent-monitoring;
     };
 
     sops.secrets = {
@@ -411,8 +406,6 @@ in
         encryptionKey = osConfig.sops.secrets."monitoring/backup_encryption_key".path;
       };
 
-      # The podman exporter reads this user's podman socket.
-      services.homelab-podman-socket.enable = true;
       services.podman.enable = true;
 
       services.podman.containers.prometheus = {

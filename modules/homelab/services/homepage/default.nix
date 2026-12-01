@@ -132,14 +132,9 @@ in
           homelab-beszel-agent
           homelab-docker-socket-proxy
         ];
-        services.homelab-beszel-agent = {
-          enable = true;
-          port = config.flake.meta.reverse-proxy.ports.beszel-agent-homepage;
-        };
-        services.homelab-docker-socket-proxy = {
-          enable = true;
-          port = config.flake.meta.reverse-proxy.ports.homepage-docker-socket-proxy;
-        };
+        services.homelab-beszel-agent.port = config.flake.meta.reverse-proxy.ports.beszel-agent-homepage;
+        services.homelab-docker-socket-proxy.port =
+          config.flake.meta.reverse-proxy.ports.homepage-docker-socket-proxy;
       };
 
       systemd.tmpfiles.rules = [
