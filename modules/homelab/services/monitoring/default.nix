@@ -319,12 +319,11 @@ in
         base
         backup
         podman-secrets
+        homelab-podman-socket
         homelab-docker-socket-proxy
         homelab-beszel-agent
         homelab-monitoring
       ];
-      # The Beszel agent and the podman exporter both read this user's podman
-      # socket, which the proxy module enables.
       services.homelab-docker-socket-proxy = {
         enable = true;
         port = ports.monitoring-docker-socket-proxy;
@@ -412,6 +411,8 @@ in
         encryptionKey = osConfig.sops.secrets."monitoring/backup_encryption_key".path;
       };
 
+      # The podman exporter reads this user's podman socket.
+      services.homelab-podman-socket.enable = true;
       services.podman.enable = true;
 
       services.podman.containers.prometheus = {
