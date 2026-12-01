@@ -7,6 +7,16 @@
         description = "Extra directories the sandboxed harnesses may read (e.g. reference clones).";
       };
 
+      trustedRoots = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        description = ''
+          Absolute directories every launched harness may read and write,
+          recursively. The launcher passes each as `--allow`, so they are not
+          in the profile.
+        '';
+      };
+
       env = lib.mkOption {
         type = lib.types.attrsOf lib.types.str;
         default = { };
@@ -96,6 +106,17 @@
                   description = "Single files the agent may read and write (`allow_file`).";
                 };
 
+                autoApprove = lib.mkOption {
+                  type = lib.types.bool;
+                  default = false;
+                  description = ''
+                    Turn every `approve` rule of `command_policies` into `allow`.
+                    For harnesses with no terminal (a launchd service): nono's
+                    terminal approval backend reads /dev/tty, so without this every
+                    `approve` rule would be denied. `deny` rules and defaults stay.
+                  '';
+                };
+
                 extra = lib.mkOption {
                   type = lib.types.attrsOf lib.types.anything;
                   default = { };
@@ -110,6 +131,16 @@
         );
         default = { };
         description = "Sandboxed harnesses. Each one gets a profile `nono-<name>.json` and a shell alias.";
+      };
+
+      opencodeClient = lib.mkOption {
+        type = lib.types.package;
+        readOnly = true;
+        description = ''
+          Executable that starts OpenCode for the current directory: attached to
+          the sandboxed shared service inside `trustedRoots`, in a per-session
+          standalone sandbox outside them. Panes and the `opencode` alias run it.
+        '';
       };
 
       launchers = lib.mkOption {

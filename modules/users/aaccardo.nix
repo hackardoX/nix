@@ -75,7 +75,6 @@
       mcp-openviking
       mcp-quark
       mcp-slack
-      opencode-jobs
       proton-pass
       shell
       sops

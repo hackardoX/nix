@@ -103,7 +103,7 @@
 
           # The shell reads the sops file at login. The sandbox gets the same var
           # from programs.nono.env. A long-lived OpenCode service started before
-          # this (or outside a login shell) needs `opencode service restart`.
+          # this (or outside a login shell) needs `opencode2 service stop` (launchd restarts it).
           home.sessionVariables = {
             OPENVIKING_API_KEY = "$(cat ${secretPath})";
             OPENVIKING_URL = baseUrl;

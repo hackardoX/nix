@@ -99,7 +99,7 @@
 
           # The shell reads the sops files at login. The sandbox gets the same vars
           # from programs.nono.env. A long-lived OpenCode service started before
-          # this (or outside a login shell) needs `opencode service restart`.
+          # this (or outside a login shell) needs `opencode2 service stop` (launchd restarts it).
           home.sessionVariables = {
             SLACK_MCP_XOXC_TOKEN = "$(cat ${hmArgs.config.sops.secrets."ai/slack/xoxc_token".path})";
             SLACK_MCP_XOXD_TOKEN = "$(cat ${hmArgs.config.sops.secrets."ai/slack/xoxd_token".path})";
