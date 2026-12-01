@@ -99,10 +99,7 @@ imports = with config.flake.modules.homeManager; [
   # ... other imports
 ];
 
-services.homelab-beszel-agent = {
-  enable = true;
-  port = config.flake.meta.reverse-proxy.ports.beszel-agent-<service>;
-};
+services.homelab-beszel-agent.port = config.flake.meta.reverse-proxy.ports.beszel-agent-<service>;
 ```
 
 Then register the new system in the Beszel UI.

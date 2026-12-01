@@ -100,14 +100,9 @@ in
       ];
       home.username = tandoorUser;
       home.stateVersion = "26.05";
-      services.homelab-beszel-agent = {
-        enable = true;
-        port = config.flake.meta.reverse-proxy.ports.beszel-agent-tandoor;
-      };
-      services.homelab-docker-socket-proxy = {
-        enable = true;
-        port = config.flake.meta.reverse-proxy.ports.tandoor-docker-socket-proxy;
-      };
+      services.homelab-beszel-agent.port = config.flake.meta.reverse-proxy.ports.beszel-agent-tandoor;
+      services.homelab-docker-socket-proxy.port =
+        config.flake.meta.reverse-proxy.ports.tandoor-docker-socket-proxy;
     };
 
     sops.secrets = {

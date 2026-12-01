@@ -96,14 +96,9 @@ in
       ];
       home.username = dawarichUser;
       home.stateVersion = "26.05";
-      services.homelab-docker-socket-proxy = {
-        enable = true;
-        port = config.flake.meta.reverse-proxy.ports.dawarich-docker-socket-proxy;
-      };
-      services.homelab-beszel-agent = {
-        enable = true;
-        port = config.flake.meta.reverse-proxy.ports.beszel-agent-dawarich;
-      };
+      services.homelab-docker-socket-proxy.port =
+        config.flake.meta.reverse-proxy.ports.dawarich-docker-socket-proxy;
+      services.homelab-beszel-agent.port = config.flake.meta.reverse-proxy.ports.beszel-agent-dawarich;
     };
 
     sops.secrets = {

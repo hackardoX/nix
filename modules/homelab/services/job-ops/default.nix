@@ -90,14 +90,9 @@ in
       ];
       home.username = jobOpsUser;
       home.stateVersion = "26.05";
-      services.homelab-docker-socket-proxy = {
-        enable = true;
-        port = config.flake.meta.reverse-proxy.ports.job-ops-docker-socket-proxy;
-      };
-      services.homelab-beszel-agent = {
-        enable = true;
-        port = config.flake.meta.reverse-proxy.ports.beszel-agent-job-ops;
-      };
+      services.homelab-docker-socket-proxy.port =
+        config.flake.meta.reverse-proxy.ports.job-ops-docker-socket-proxy;
+      services.homelab-beszel-agent.port = config.flake.meta.reverse-proxy.ports.beszel-agent-job-ops;
     };
 
     sops.secrets = {

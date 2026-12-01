@@ -58,10 +58,7 @@ in
         podman-secrets
         homelab-beszel-agent
       ];
-      services.homelab-beszel-agent = {
-        enable = true;
-        port = config.flake.meta.reverse-proxy.ports.beszel-agent-alerting;
-      };
+      services.homelab-beszel-agent.port = config.flake.meta.reverse-proxy.ports.beszel-agent-alerting;
     };
 
     sops.secrets."alerting/backup_encryption_key" = {

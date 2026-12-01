@@ -1,21 +1,15 @@
-{ lib, ... }:
 {
   # The user's podman API socket, for anything in that user's containers that
   # speaks the Docker API: the Beszel agent, the podman exporter and the
-  # docker-socket-proxy. Each of them imports this module and enables it.
+  # docker-socket-proxy. Importing this module turns the socket on.
   flake.modules.homeManager.homelab-podman-socket =
-    hmArgs@{ pkgs, ... }:
-    let
-      cfg = hmArgs.config.services.homelab-podman-socket;
-    in
+    { pkgs, ... }:
     {
       # Several modules of the same user import this one; the module system
       # drops the repeats because they share this key.
       key = "homelab-podman-socket";
 
-      options.services.homelab-podman-socket.enable = lib.mkEnableOption "the podman API socket for this user's own podman";
-
-      config = lib.mkIf cfg.enable {
+      config = {
         services.podman.enable = true;
 
         # Let home-manager itself reconcile *live* sessions gracefully.
