@@ -1,66 +1,70 @@
 # Backup Module (Restic)
 
-Automated encrypted backups using restic with rclone remotes.
+Automated encrypted backups using restic.
 
 ## Usage
 
 ```nix
 services.backup.jobs.immich = {
   paths = [ "/var/lib/immich/photos" ];
-  schedule = "daily";      # hourly, daily, weekly (default: daily)
-  retention = "weekly";    # hourly, daily, weekly, monthly, yearly (default: weekly)
-  providers = [ "koofr" ]; # default: all defined rclone remotes
-  destination = "immich";  # default: job name
-  encryptionKey = config.services.onepassword-secrets.secretPaths.backup_immich_encryption_key;
+  schedule = "daily";       # hourly, daily, weekly (default: daily)
+  retention = "standard";   # short, standard, extended (default: standard)
+  providers = [ "koofr" ];  # default: all defined rclone remotes
+  destination = "immich";   # default: job name
+  encryptionKey = osConfig.sops.secrets."immich/backup_encryption_key".path;
 };
 ```
 
-This creates:
+This creates, as systemd **user** units of the user that declares the job (so
+`systemctl list-timers` as root does not show them):
 
-- Repository: `koofr:immich/backup`
-- Timer: `restic-backup-immich-koofr.timer`
+- `restic-backups-immich-koofr.service` and `.timer`
+- Repository: `koofr:backup/immich` (reached through the gateway socket, see
+  [below](#append-only-gateway-backup-gateway))
 - Integrity check: runs after each backup
 
-## 1Password Secret Convention
+List a user's timers with `sudo systemctl --user --machine=immich@.host list-timers`.
+The timer starts up to 15 minutes after the schedule, so the jobs do not all
+start at once.
 
-For each backup job, create a secret in 1Password:
+## Secret Convention
 
-**Vault**: `Homelab`  
-**Item name**: `Backup <job-name>`  
-**Field**: `password` (type: password)  
-**Reference**: `op://Homelab/Backup/<job-name>/password`
-
-Example for job `immich`:
-
-- Item: `Backup immich`
-- Field: `password`
-- Reference: `op://Homelab/Backup/immich/password`
-
-The module automatically creates the secret file at `.secrets/backup/<job-name>/encryption_key`.
+Each job's repository key is a sops secret named `<job>/backup_encryption_key`,
+owned by the job's user and group, mode `0640`. Backrest reads it too, so the
+job also needs an entry in `flake.meta.backup.repos`; the `homelab/backup` check
+fails without one.
 
 ## Retention Policy
 
-Uses time-based retention with `--keep-within`:
+`retention` selects a preset of `restic forget` options:
 
-- `hourly`: keeps backups from last hour
-- `daily`: keeps backups from last day
-- `weekly`: keeps backups from last week
-- `monthly`: keeps backups from last month
-- `yearly`: keeps backups from last year
+- `short`: 7 daily, 4 weekly
+- `standard`: 7 daily, 4 weekly, 3 monthly
+- `extended`: 7 daily, 4 weekly, 6 monthly, 3 yearly
+
+With the gateway the repositories are append-only, so the jobs do not prune.
+The weekly `backup-prune-<job>` unit applies the preset instead.
 
 ## Integrity Check
 
-Runs `restic check --read-data` after each backup to verify data integrity.
+Runs `restic check --read-data-subset=2G` after each backup: a random subset of
+at most 2G of the pack files is read back. A full `--read-data` would download
+the whole repository on every run.
+
+## Notifications
+
+A job sends an ntfy notification when it succeeds or fails
+(`services.backup.notify`).
 
 ## Database Dumps
 
-Backup jobs can automatically dump a PostgreSQL database before each backup:
+Backup jobs can dump a database before each backup, PostgreSQL or SQLite:
 
 ```nix
 services.backup.jobs.immich = {
   paths = [ "/var/lib/immich/photos" ];
   db = {
-    type = "postgresql";              # currently the only supported type
+    type = "postgresql";               # or "sqlite"
     user = "postgres";                 # database superuser (default: postgres)
     passwordFile = null;               # optional path to a password file
     container = {                      # optional, null = local pg_dumpall
@@ -69,19 +73,28 @@ services.backup.jobs.immich = {
     };
   };
 };
+
+services.backup.jobs.job-ops.db = {
+  type = "sqlite";
+  dbPath = "/var/lib/data/job-ops/jobs.db";
+};
 ```
 
 This automatically:
 
-- Creates a `postgresql-dump-<job>.service` (a oneshot dump service, no timer of its own)
+- Creates a `postgresql-dump-<job>.service` or `sqlite-dump-<job>.service` (a
+  oneshot dump service, no timer of its own)
 - Adds the dump file to the job's `paths`
 - Orders the restic service `After` the dump service and `Wants` it, so every backup
   starts with a fresh dump
 
 Because the restic service uses `Wants` (not `Requires`), a failed dump does **not**
-prevent the backup from running — restic proceeds with whatever dump file exists.
+prevent the backup from running: restic proceeds with the previous dump file. The
+failed dump sends its own ntfy alert (`Backup dump FAILED`), because the restic
+unit does not fail.
 
-The dump file is written atomically to `~/backups/postgres/<job>_dump.sql.gz`.
+The dump file is written atomically to `/var/lib/backups/<job>/db/<job>_dump.sql.gz`
+(`<job>_dump.db.gz` for SQLite).
 
 ## Append-only gateway (`backup-gateway`)
 
