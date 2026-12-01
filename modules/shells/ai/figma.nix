@@ -47,7 +47,9 @@
 
             # The desktop server listens on localhost:3845, below the open_port_range of the
             # harnesses (49152-65535), so the sandbox blocks it without this grant.
+            # The shared OpenCode service runs the MCP client for the phone and the laptop clients.
             harnesses.opencode.extra.network.open_port = [ 3845 ];
+            harnesses.opencode-service.extra.network.open_port = [ 3845 ];
           };
         })
         (lib.optionalAttrs (options.programs ? nono) (

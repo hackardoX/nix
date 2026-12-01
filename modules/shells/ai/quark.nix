@@ -107,6 +107,7 @@
         (lib.optionalAttrs (options.programs ? nono) {
           # The launcher lives under $HOME/.quark-mcp, which the sandbox cannot read by default.
           programs.nono.harnesses.opencode.read = [ "$HOME/.quark-mcp" ];
+          programs.nono.harnesses.opencode-service.read = [ "$HOME/.quark-mcp" ];
         })
       ];
     };
