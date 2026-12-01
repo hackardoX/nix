@@ -39,6 +39,12 @@
               priority="high"
               tags="warning"
               ;;
+            dump-failure)
+              title="Backup dump FAILED: ''${name}"
+              message="''${host}: ''${name} failed, the backup runs with the previous dump. Check: journalctl --user -u ''${name}.service"
+              priority="high"
+              tags="warning"
+              ;;
             *)
               exit 0
               ;;
@@ -90,7 +96,9 @@
               Unit.Description = "Send ntfy notification about a backup result";
               Service = {
                 Type = "oneshot";
-                ExecStart = toString (notifyScript pkgs cfg.notify.tokenFile cfg.notify.topicFile cfg.notify.url hostName) + " %i";
+                ExecStart =
+                  toString (notifyScript pkgs cfg.notify.tokenFile cfg.notify.topicFile cfg.notify.url hostName)
+                  + " %i";
               };
             };
           }
@@ -103,6 +111,13 @@
               };
             })
           ) cfg.jobs)
+          # The restic units only Want their dump, so a failed dump does not fail
+          # them and needs an alert of its own.
+          (lib.concatMapAttrs (jobName: jobCfg: {
+            "${jobCfg.db.type}-dump-${jobName}".Unit.OnFailure = [
+              "backup-notify@dump-failure.${jobCfg.db.type}-dump-${jobName}.service"
+            ];
+          }) (lib.filterAttrs (_: jobCfg: jobCfg.db != null) cfg.jobs))
         ];
       };
     };
