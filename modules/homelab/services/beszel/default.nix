@@ -206,6 +206,8 @@ in
       cfg = hmArgs.config.services.homelab-beszel-agent;
     in
     {
+      imports = [ config.flake.modules.homeManager.homelab-podman-socket ];
+
       options.services.homelab-beszel-agent = {
         enable = lib.mkEnableOption "beszel agent for this user's podman containers";
         port = lib.mkOption {
@@ -215,6 +217,7 @@ in
       };
 
       config = lib.mkIf cfg.enable {
+        services.homelab-podman-socket.enable = true;
         services.podman.enable = true;
 
         services.podman.containers.homelab-beszel-agent = {
