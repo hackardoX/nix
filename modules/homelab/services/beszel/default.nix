@@ -137,9 +137,6 @@ in
         LISTEN = "127.0.0.1:${toString config.flake.meta.reverse-proxy.ports.beszel-agent-homelab}";
       };
     };
-
-    systemd.services.beszel-agent = {
-    };
   };
 
   flake.modules.homeManager.homelab-beszel =
@@ -209,15 +206,13 @@ in
       imports = [ config.flake.modules.homeManager.homelab-podman-socket ];
 
       options.services.homelab-beszel-agent = {
-        enable = lib.mkEnableOption "beszel agent for this user's podman containers";
         port = lib.mkOption {
           type = lib.types.port;
           description = "TCP port for the agent SSH listener (on 127.0.0.1). Must be unique per host.";
         };
       };
 
-      config = lib.mkIf cfg.enable {
-        services.homelab-podman-socket.enable = true;
+      config = {
         services.podman.enable = true;
 
         services.podman.containers.homelab-beszel-agent = {

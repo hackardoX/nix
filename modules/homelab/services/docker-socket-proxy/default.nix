@@ -12,17 +12,14 @@ in
       imports = [ config.flake.modules.homeManager.homelab-podman-socket ];
 
       options.services.homelab-docker-socket-proxy = {
-        enable = lib.mkEnableOption "a read-only docker-socket-proxy for this user's own podman";
         port = lib.mkOption {
           type = lib.types.port;
           description = "Loopback port to publish the proxy on. Must be unique per user on this host.";
         };
       };
 
-      config = lib.mkIf cfg.enable {
-        services.homelab-podman-socket.enable = true;
+      config = {
         services.podman.enable = true;
-
         services.podman.containers.dockerproxy = {
           image = dockerProxyImage;
           autoStart = true;
