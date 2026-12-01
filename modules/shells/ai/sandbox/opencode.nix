@@ -99,8 +99,14 @@
             # Checkout root when the session starts in a subdirectory; needed by `workmux merge`.
             "$WM_TOPLEVEL"
           ];
-          # Inside the read grant on $XDG_CONFIG_HOME/opencode below; the sandbox config dir omits it too.
-          deny = [ "$XDG_CONFIG_HOME/opencode/service.json" ];
+          # The first is inside the read grant on $XDG_CONFIG_HOME/opencode below; the sandbox config dir
+          # omits it too. The second is the shared service's registration (url and password) in the
+          # writable state dir: without the deny, a session could drive the unsandboxed service through
+          # its API and run tools outside nono.
+          deny = [
+            "$XDG_CONFIG_HOME/opencode/service.json"
+            "$XDG_STATE_HOME/opencode/service.json"
+          ];
           # The sandbox config dir links to this file, so TUI settings changes persist.
           allowFile = [ "$XDG_CONFIG_HOME/opencode/cli.json" ];
           read = [
