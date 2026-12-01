@@ -107,11 +107,16 @@
           paths = if hasDb then jobCfg.paths ++ [ dumpPath ] else jobCfg.paths;
           initialize = true;
           runCheck = true;
-          checkOpts = [ "--read-data" ];
+          # --read-data would download the whole repository on every run. A
+          # random subset of 2G bounds that. Restic does not promise that random
+          # subsets cover every pack over time.
+          checkOpts = [ "--read-data-subset=2G" ];
           # An append-only repository cannot be pruned from here.
           pruneOpts = if gatewaySocketDir != null then [ ] else retentionPresets.${jobCfg.retention};
           timerConfig = {
             OnCalendar = scheduleMap.${jobCfg.schedule};
+            # Spreads the jobs, which would all start at 00:00 otherwise.
+            RandomizedDelaySec = "15m";
             Persistent = true;
           };
         };
@@ -234,9 +239,12 @@
             map (provider: {
               name = "restic-backups-${mkBackupName name provider}";
               value = {
+                # Wants, not Requires: a failed dump must not skip the backup, and
+                # with Requires the restic unit would never fail, so its OnFailure
+                # alert would not fire. A failed dump has its own alert.
                 Unit = {
                   After = [ "${dumpServiceName}.service" ];
-                  Requires = [ "${dumpServiceName}.service" ];
+                  Wants = [ "${dumpServiceName}.service" ];
                 };
               };
             }) jobCfg.providers
