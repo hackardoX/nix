@@ -48,6 +48,13 @@ in
       sure-finance-docker-socket-proxy = 19001;
       tandoor = 20000;
       tandoor-docker-socket-proxy = 20001;
+      grafana = 21000;
+      monitoring-docker-socket-proxy = 21001;
+      # The rest of the monitoring stack, on loopback only. Grafana reaches
+      # Prometheus and Loki through them, and Homepage pings them.
+      prometheus = 9090;
+      loki = 3100;
+      podman-exporter = 9882;
       backup = 2100;
       # Read-only view of Caddy's admin API for the Homepage widget.
       caddy-upstreams = 2020;

@@ -72,6 +72,10 @@ in
       uri = gatewayUri "tandoor";
       passwordFile = "/run/secrets/tandoor/backup_encryption_key";
     };
+    grafana = {
+      uri = gatewayUri "grafana";
+      passwordFile = "/run/secrets/monitoring/backup_encryption_key";
+    };
   };
 
   flake.modules.nixos.homelab-backup =
@@ -103,6 +107,7 @@ in
           "dawarich"
           "reactive-resume"
           "tandoor"
+          "monitoring"
         ];
         home = backrestDataDir;
         createHome = true;

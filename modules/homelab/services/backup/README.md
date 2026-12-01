@@ -8,7 +8,7 @@ The dashboard is automatically configured when the homelab module is imported. I
 
 ## Features
 
-- Browse all configured backup repositories (beszel, immich, job-ops, sure-finance, dawarich, reactive-resume, tandoor)
+- Browse all configured backup repositories (beszel, immich, job-ops, sure-finance, dawarich, reactive-resume, tandoor, grafana)
 - View backup history and metadata
 - Auth: disabled by default (adjust in config if needed)
 
