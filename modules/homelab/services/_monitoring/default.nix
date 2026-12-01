@@ -419,7 +419,7 @@ in
         };
 
         services.podman.containers.grafana = {
-          image = "grafana/grafana:13.3.1";
+          image = "grafana/grafana:13.3.2";
           autoStart = true;
           userNS = "keep-id:uid=472,gid=0";
           network = [ "monitoring.network" ];
@@ -448,7 +448,7 @@ in
         };
 
         services.podman.containers.loki = {
-          image = "grafana/loki:3.7.9";
+          image = "grafana/loki:3.7.11";
           autoStart = true;
           userNS = "keep-id:uid=10001,gid=10001";
           network = [ "monitoring.network" ];
