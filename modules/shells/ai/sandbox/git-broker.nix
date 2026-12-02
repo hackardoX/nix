@@ -76,7 +76,7 @@
       ];
 
       # The workmux edge never pushes and has no ssh access, so push stays denied there. The
-      # session edge asks the user for each push instead (see `approve` below).
+      # session edges allow push.
       gitWorkmuxDenies = gitBaseDenies ++ [
         {
           argv.contains = [ "push" ];
@@ -147,12 +147,6 @@
       # Git called by a hook inside the session edge. lint-staged runs every git call as
       # `git -c submodule.recurse=false ...`, so `-c` is the one session deny dropped here.
       gitNestedDenies = lib.filter (d: (d.argv.contains or [ ]) != [ "-c" ]) gitSessionDenies;
-
-      # Push asks the user in the terminal every time (the shared service has no terminal: its profile
-      # turns every approve rule into allow, see `autoApprove` in meta.nix). `contains` also matches
-      # `git stash push`, which prompts too. Not matched: a remote-side
-      # `--receive-pack=<cmd>` (one token), so read the prompt before approving.
-      gitPushApprove = [ { argv.contains = [ "push" ]; } ];
 
       # Shared by the session edge and the nested git edge (hooks).
       sessionGitSandbox = gitSandboxBase // {
@@ -234,21 +228,19 @@
             invocation_policy = {
               default = "allow";
               deny = gitSessionDenies;
-              approve = gitPushApprove;
             };
           };
 
           # Git run by a hook inside the session edge (e.g. lint-staged in the husky pre-commit).
           # Without this edge the nested call is denied (`missing from.git`). Same sandbox as the
           # session edge, so it gains no access; the argv rules are the session's minus `-c`
-          # (see gitNestedDenies), and push still asks. Git run by the workmux edge's hooks would
+          # (see gitNestedDenies). Git run by the workmux edge's hooks would
           # land here too, but that edge has no exec grants for hooks.
           from.git = {
             sandbox = sessionGitSandbox;
             invocation_policy = {
               default = "allow";
               deny = gitNestedDenies;
-              approve = gitPushApprove;
             };
           };
 

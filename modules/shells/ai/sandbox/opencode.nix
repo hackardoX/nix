@@ -9,7 +9,7 @@
 
       settings = hmArgs.config.programs.opencode.settings;
 
-      # Only listed relaxedActions turn ask into allow; the MCP asks stay.
+      # Only listed relaxedActions turn ask into allow; the other asks stay (e.g. quark, chrome-devtools).
       relax = map (
         r:
         if r.effect == "ask" && builtins.elem r.action cfg.relaxedActions then
@@ -269,12 +269,11 @@
 
         # One shared server for the laptop clients and the phone (`opencode2 pair`), run by launchd
         # (below). It serves every project, so it gets the trusted roots as its write grant and loads
-        # each checkout's own config. No terminal: push and MR approval are allowed (autoApprove).
+        # each checkout's own config.
         # Unlike the standalone profile, no service.json deny: the service writes its registration there.
         programs.nono.harnesses.opencode-service = {
           description = "OpenCode shared service sandbox";
           command = "${opencode} serve --service";
-          autoApprove = true;
           env = {
             OPENCODE_CONFIG_DIR = "$XDG_STATE_HOME/opencode/service-config";
             OPENCODE_CONFIG = "$XDG_STATE_HOME/opencode/service-config/opencode.json";

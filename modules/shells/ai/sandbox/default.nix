@@ -32,33 +32,6 @@
         ${lib.getExe pkgs.git} rev-parse --show-toplevel 2>/dev/null || echo /var/empty
       '';
 
-      # nono's terminal approval backend reads /dev/tty, which a launchd service lacks, so there every
-      # `approve` rule would be denied. Moves the rules into `allow`; `deny` rules and defaults stay.
-      # An edge can be a plain string ("deny"), or have no invocation_policy (a sandbox only).
-      allowApproved =
-        policy:
-        removeAttrs policy [ "approve" ]
-        // lib.optionalAttrs (policy ? approve) { allow = (policy.allow or [ ]) ++ policy.approve; };
-
-      approveToAllow =
-        policies:
-        policies
-        // lib.optionalAttrs (policies ? commands) {
-          commands = lib.mapAttrs (
-            _: command:
-            command
-            // lib.optionalAttrs (command ? from) {
-              from = lib.mapAttrs (
-                _: edge:
-                if edge ? invocation_policy then
-                  edge // { invocation_policy = allowApproved edge.invocation_policy; }
-                else
-                  edge
-              ) command.from;
-            }
-          ) policies.commands;
-        };
-
       # Prints the profile as pretty JSON with sops placeholders instead of secret values, so it can
       # be shared with someone who does not use nix. The placeholders are hashes, not secrets.
       profileExporter =
@@ -161,8 +134,7 @@
             ];
           }
           // lib.optionalAttrs (cfg.commandPolicies != { }) {
-            command_policies =
-              if a.autoApprove then approveToAllow cfg.commandPolicies else cfg.commandPolicies;
+            command_policies = cfg.commandPolicies;
           }
         ) a.extra;
     in
@@ -181,6 +153,17 @@
           name: a:
           pkgs.writeShellScript "nono-${name}" ''
             export WM_TOPLEVEL=$(${lib.getExe toplevelDir})
+            # Git hooks (husky) get this PATH from the git broker, and the git edge can only exec
+            # from /nix/store, so /usr/bin tools (dirname, sed, grep) are not found there. A
+            # launcher without a devenv PATH (the launchd service) has no coreutils. Appended, so
+            # project and system tools still win.
+            export PATH="$PATH:${
+              lib.makeBinPath [
+                pkgs.coreutils
+                pkgs.gnused
+                pkgs.gnugrep
+              ]
+            }"
             exec ${nono}/bin/nono run --silent --profile ${profilePath name} --allow-cwd ${
               lib.concatMapStringsSep " " (d: "--allow ${lib.escapeShellArg d}") cfg.trustedRoots
             } -- ${a.command} "$@"
