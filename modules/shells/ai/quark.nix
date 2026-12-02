@@ -13,22 +13,6 @@
       secretPath = hmArgs.config.sops.secrets."ai/quark_instructions".path;
       instructionsPath = "${hmArgs.config.xdg.configHome}/opencode/quark-instructions.md";
 
-      # Destructive tools, hard-denied. The names contain hyphens and it is
-      # unverified whether OpenCode v2 keeps them in the permission string, so
-      # both the hyphen and the underscore variant are generated.
-      # The credential tools (user-issue-jwt, user-generate-magiclink) stay on ask.
-      deniedTools = [
-        "user-delete"
-        "drive-volume-delete"
-        "cal-calendar-delete"
-        "cal-delete-by-address"
-        "user-address-delete-all"
-        "feature-value-delete"
-      ];
-      deniedVariants = lib.unique (
-        deniedTools ++ map (tool: builtins.replaceStrings [ "-" ] [ "_" ] tool) deniedTools
-      );
-
       # Under the opencode state dir because that is the only state dir the nono sandbox can write.
       workDir = "${hmArgs.config.xdg.stateHome}/opencode/quark-mcp";
     in
@@ -52,8 +36,8 @@
               cwd = workDir;
             };
 
-            # Every call asks, in the sandbox too (the sandbox relaxes only the
-            # programs.nono.relaxedActions asks). Destructive tools are hard-denied below.
+            # Every call asks, destructive tools included, in the sandbox too (the sandbox
+            # relaxes only the programs.nono.relaxedActions asks).
             permissions = [
               {
                 action = "quark_*";
@@ -61,14 +45,6 @@
                 effect = "ask";
               }
             ];
-
-            # Hard denies, applied after agent rules and saved approvals, so no
-            # allow rule can bypass them. Same list-merge as opencode.nix.
-            policies = map (tool: {
-              action = "tool.use";
-              resource = "quark_${tool}:*";
-              effect = "deny";
-            }) deniedVariants;
           };
 
           # Dedicated working directory for the server's log file.
