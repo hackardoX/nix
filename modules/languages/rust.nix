@@ -30,14 +30,18 @@
     };
 
   flake.modules.homeManager.lang-rust =
-    { pkgs, ... }:
+    hmArgs@{ pkgs, ... }:
     {
       home.packages = with pkgs; [
         rustc
-        cargo
         rustfmt
         clippy
       ];
+
+      programs.cargo = {
+        enable = true;
+        cargoHome = "${hmArgs.config.xdg.dataHome}/cargo";
+      };
 
       programs.opencode = {
         extraPackages = with pkgs; [
