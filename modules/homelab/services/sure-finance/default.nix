@@ -226,7 +226,6 @@ in
           db = {
             type = "postgresql";
             user = "sure_user";
-            passwordFile = osConfig.sops.secrets."sure-finance/postgres_password".path;
             container = {
               type = "podman";
               name = "sure-finance-db";

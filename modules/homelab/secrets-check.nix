@@ -119,21 +119,13 @@ let
             ) (h.services.podman.containers or { })
           ))
           (lib.concatLists (
-            lib.mapAttrsToList (
-              job: j:
-              [
-                {
-                  inherit user;
-                  what = "backup job ${job} encryptionKey";
-                  path = j.encryptionKey;
-                }
-              ]
-              ++ lib.optional (j.db != null && j.db.passwordFile != null) {
+            lib.mapAttrsToList (job: j: [
+              {
                 inherit user;
-                what = "backup job ${job} db.passwordFile";
-                path = j.db.passwordFile;
+                what = "backup job ${job} encryptionKey";
+                path = j.encryptionKey;
               }
-            ) (h.services.backup.jobs or { })
+            ]) (h.services.backup.jobs or { })
           ))
         ]
       ) hmUsers

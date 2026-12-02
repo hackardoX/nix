@@ -180,7 +180,6 @@ in
           db = {
             type = "postgresql";
             user = "tandoor";
-            passwordFile = osConfig.sops.secrets."tandoor/db_password".path;
             container = {
               type = "podman";
               name = "tandoor-db";
