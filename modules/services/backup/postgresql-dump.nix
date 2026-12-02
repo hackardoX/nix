@@ -30,10 +30,6 @@
 
           mkdir -p "$OUT_DIR"
 
-          ${lib.optionalString (instanceCfg.passwordFile != null) ''
-            export PGPASSWORD="$(cat "${instanceCfg.passwordFile}")"
-          ''}
-
           ${runner} pg_dumpall -U "${instanceCfg.user}" --clean \
             | ${pkgs.gzip}/bin/gzip -${toString instanceCfg.compressionLevel} > "$TMP_FILE"
 

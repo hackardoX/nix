@@ -66,7 +66,6 @@ services.backup.jobs.immich = {
   db = {
     type = "postgresql";               # or "sqlite"
     user = "postgres";                 # database superuser (default: postgres)
-    passwordFile = null;               # optional path to a password file
     container = {                      # optional, null = local pg_dumpall
       type = "podman";                 # or "docker"
       name = "immich-db";

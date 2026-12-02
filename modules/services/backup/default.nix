@@ -217,7 +217,6 @@
           inherit (jobCfg.db)
             type
             user
-            passwordFile
             container
             ;
         }) (lib.filterAttrs (_: jobCfg: jobCfg.db != null && jobCfg.db.type == "postgresql") cfg.jobs);

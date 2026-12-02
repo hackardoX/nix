@@ -18,12 +18,6 @@
           description = "Database administrative user used to create dumps";
         };
 
-        passwordFile = lib.mkOption {
-          type = lib.types.nullOr lib.types.path;
-          default = null;
-          description = "Path to file containing the database password";
-        };
-
         container = lib.mkOption {
           type = lib.types.nullOr (
             lib.types.submodule {

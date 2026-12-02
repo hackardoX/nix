@@ -193,7 +193,6 @@ in
           db = {
             type = "postgresql";
             user = "dawarich";
-            passwordFile = osConfig.sops.secrets."dawarich/db_password".path;
             container = {
               type = "podman";
               name = "dawarich-db";

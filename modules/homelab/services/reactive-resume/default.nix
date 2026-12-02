@@ -162,7 +162,6 @@ in
           db = {
             type = "postgresql";
             user = "rxresume";
-            passwordFile = osConfig.sops.secrets."reactive-resume/db_password".path;
             container = {
               type = "podman";
               name = "reactive-resume-db";
