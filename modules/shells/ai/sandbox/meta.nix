@@ -4,7 +4,7 @@
       readPaths = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [ ];
-        description = "Extra directories the sandboxed harnesses may read (e.g. reference clones).";
+        description = "Extra directories the sandboxed harnesses may read.";
       };
 
       trustedRoots = lib.mkOption {
@@ -104,17 +104,6 @@
                   type = lib.types.listOf lib.types.str;
                   default = [ ];
                   description = "Single files the agent may read and write (`allow_file`).";
-                };
-
-                autoApprove = lib.mkOption {
-                  type = lib.types.bool;
-                  default = false;
-                  description = ''
-                    Turn every `approve` rule of `command_policies` into `allow`.
-                    For harnesses with no terminal (a launchd service): nono's
-                    terminal approval backend reads /dev/tty, so without this every
-                    `approve` rule would be denied. `deny` rules and defaults stay.
-                  '';
                 };
 
                 extra = lib.mkOption {

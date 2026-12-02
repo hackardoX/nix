@@ -75,6 +75,7 @@
       mcp-openviking
       mcp-quark
       mcp-slack
+      monorepo-ai-plugins
       proton-pass
       shell
       sops

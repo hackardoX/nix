@@ -57,9 +57,9 @@
               effect = "ask";
             }
 
-            # worktree, merge and coordinator open multiplexer windows (the sandbox
-            # has no multiplexer access, by design); open-pr needs gh. main calls
-            # the workmux CLI directly instead.
+            # merge is the user's decision, open-pr needs gh, and worktree and
+            # coordinator dispatch other agents. main calls the workmux CLI directly
+            # instead.
             {
               action = "skill";
               resource = "worktree";

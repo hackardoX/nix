@@ -16,7 +16,10 @@
           });
     in
     {
-      home.packages = [ workmux ];
+      home.packages = [
+        workmux
+      ]
+      ++ lib.optional sandboxedOpencode hmArgs.config.programs.nono.opencodeClient;
       home.shellAliases.wm = "workmux";
 
       programs.git.ignores = [
@@ -108,7 +111,7 @@
               opencode-sandboxed = {
                 type = "opencode";
                 # Attaches to the sandboxed shared service (standalone sandbox outside the trusted roots).
-                command = "${hmArgs.config.programs.nono.opencodeClient}/bin/opencode-client";
+                command = "${hmArgs.config.home.profileDirectory}/bin/opencode-client";
               };
             };
           };
