@@ -278,7 +278,7 @@
             OPENCODE_CONFIG_DIR = "$XDG_STATE_HOME/opencode/service-config";
             OPENCODE_CONFIG = "$XDG_STATE_HOME/opencode/service-config/opencode.json";
           };
-          allow = stateAllow;
+          allow = stateAllow ++ [ "$XDG_DATA_HOME/devenv" ];
           read = configRead;
           extra.network = openPorts;
         };
