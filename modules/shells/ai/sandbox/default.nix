@@ -114,9 +114,14 @@
             # session.permissions autoaccept). Home Manager writes them from outside.
             # OpenCode's own project config (opencode.json(c), .opencode/) is denied like .claude: the
             # shared service loads it for every checkout and the TUI client runs its plugins unsandboxed.
-            # The last rule re-allows the cache dir (Seatbelt: the last matching rule wins): tools
-            # create these names there as plain files and links, e.g. Bazel's execroot symlink
-            # forest links the workspace's .claude and .git. Nothing in a cache is run unsandboxed.
+            # The last two rules re-allow names the deny rules would block (Seatbelt: the last matching
+            # rule wins). The first re-allows the cache dir: tools create these names there as plain
+            # files and links, e.g. Bazel's execroot symlink forest links the workspace's .claude and
+            # .git. Nothing in a cache is run unsandboxed.
+            # The second is for cargo-bazel's splice step (rules_rust crate universe): it links every
+            # top-level workspace entry into a Rust `.tmpXXXXXX` dir under $TMPDIR. Only the denied
+            # names are re-allowed, and only directly in such a dir (not .git: the splicer skips it). A
+            # write through a link there still resolves to the denied real path.
             # The iokit-open rule lets Bazel's server register for system power events
             # (IORegisterForSystemPower); without it the server dies with
             # "CHECK failed: (suspend_state.connect_port) != (0)".
@@ -131,6 +136,7 @@
               ''(deny file-write* (regex #"/${anyCase "opencode\\.json"}(${anyCase "c"})?$"))''
               ''(deny file-write* (regex #"/${anyCase "\\.opencode"}(/.*)?$"))''
               ''(allow file-write* (subpath "${hmArgs.config.xdg.cacheHome}"))''
+              ''(allow file-write* (regex #"^/(private/)?var/folders/[^/]+/[^/]+/T/[.]tmp[A-Za-z0-9]+/(${anyCase "\\.claude"}|${anyCase "\\.mcp\\.json"}|${anyCase "\\.workmux\\.y"}(${anyCase "a"})?${anyCase "ml"}|${anyCase "opencode\\.json"}(${anyCase "c"})?|${anyCase "\\.opencode"})$"))''
             ];
           }
           // lib.optionalAttrs (cfg.commandPolicies != { }) {
