@@ -15,14 +15,20 @@ let
 
   jobOpsImage = "ghcr.io/dakheera47/job-ops:v0.11.0@sha256:37b11b43f2e88b034a3b64066cedd530687e7f280d5a980b60af1714434ef43d";
   jobOpsPort = 3001;
-  jobOpsModel = "deepseek-v4-flash";
+  jobOpsModel = "lumo-max";
   jobOpsLlmProvider = "openai_compatible";
-  jobOpsLlmBaseUrl = "https://opencode.ai/zen/go/v1/chat/completions";
+  jobOpsLlmBaseUrl = config.flake.meta.aiProviders.lumo.endpoint;
 
   jobOpsPublicBaseUrl = "https://${hosts.jobs}";
   jobOpsBasicAuthUser = "admin";
 
-  jobOpsRxresumeUrl = "https://${hosts.rxresume}";
+  # Reactive Resume is fetched over host loopback, not the public URL. The
+  # public one is behind Caddy's auth_protected forward-auth, so an API-key
+  # request (no Authelia session cookie) gets the login page instead of JSON.
+  # pasta's -T mapping (set in the container below) forwards the container's
+  # loopback to the host's, where Reactive Resume publishes its port.
+  jobOpsRxresumePort = config.flake.meta.reverse-proxy.ports.reactive-resume;
+  jobOpsRxresumeUrl = "http://127.0.0.1:${toString jobOpsRxresumePort}";
   jobOpsGmailOauthClientId = "776086063215-ue41fr70dcfbqs70pg5p26r9emndv7m1.apps.googleusercontent.com";
   jobOpsAdzunaAppId = "47ca24d5";
 
@@ -145,15 +151,18 @@ in
     };
 
     services.podman.enable = true;
-    services.podman.networks.job-ops.driver = "bridge";
-
+    # pasta, not the old job-ops bridge network: Reactive Resume is fetched
+    # from host loopback (see jobOpsRxresumeUrl), and a bridge network has no
+    # route out to 127.0.0.1. -t replaces the old `ports` entry (the way in
+    # for Caddy/Homepage); -T is the way out to host loopback, like the
+    # monitoring stack.
     services.podman.containers.job-ops = {
       image = jobOpsImage;
       autoStart = true;
       userNS = "keep-id:uid=0,gid=0";
-      network = [ "job-ops.network" ];
-      networkAlias = [ "job-ops" ];
-      ports = [ "${toString reverseProxyPort}:${toString jobOpsPort}" ];
+      network = [
+        "pasta:-t,${toString reverseProxyPort}:${toString jobOpsPort},-T,${toString jobOpsRxresumePort}"
+      ];
 
       volumes = [
         "${jobOpsAppDir}:/app/data"
