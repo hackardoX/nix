@@ -82,18 +82,23 @@ in
         owner = reactiveResumeUser;
         group = reactiveResumeGroup;
       };
+      "reactive-resume/backup_encryption_key" = {
+        owner = reactiveResumeUser;
+        group = reactiveResumeGroup;
+        mode = "0640";
+      };
+
       "reactive-resume/db_password" = {
+        owner = reactiveResumeUser;
+        group = reactiveResumeGroup;
+      };
+      "reactive-resume/encryption_secret" = {
         owner = reactiveResumeUser;
         group = reactiveResumeGroup;
       };
       "reactive-resume/oidc_client_secret" = {
         owner = reactiveResumeUser;
         group = reactiveResumeGroup;
-      };
-      "reactive-resume/backup_encryption_key" = {
-        owner = reactiveResumeUser;
-        group = reactiveResumeGroup;
-        mode = "0640";
       };
       "authelia_oidc/reactive-resume" = {
         owner = config.flake.meta.users.authelia.name;
@@ -234,6 +239,7 @@ in
 
           secrets = {
             AUTH_SECRET = osConfig.sops.secrets."reactive-resume/auth_secret".path;
+            ENCRYPTION_SECRET = osConfig.sops.secrets."reactive-resume/encryption_secret".path;
             DATABASE_PASSWORD = osConfig.sops.secrets."reactive-resume/db_password".path;
           }
           // oidcSecrets;
