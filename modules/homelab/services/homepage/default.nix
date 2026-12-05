@@ -24,6 +24,18 @@ let
     statusStyle = "dot";
     useEqualHeights = true;
     showStats = true;
+    layout =
+      lib.genAttrs categories (_: {
+        style = "row";
+        columns = 4;
+      })
+      // {
+        Beszel = {
+          style = "row";
+          columns = 1;
+          initiallyCollapsed = true;
+        };
+      };
   };
   homepageWidgets = [
     {

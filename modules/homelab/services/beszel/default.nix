@@ -19,7 +19,7 @@ let
 in
 {
   flake.meta.homepage.services.beszel = {
-    category = "Monitoring";
+    category = "Beszel";
     name = "Beszel";
     description = "Server Monitoring";
     icon = "sh-beszel.webp";
@@ -36,6 +36,7 @@ in
         type = "iframe";
         name = "Beszel";
         src = "https://${hosts.monitoring}";
+        classes = "h-96 w-full";
       }
     ];
   };
