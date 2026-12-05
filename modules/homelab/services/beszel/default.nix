@@ -36,7 +36,7 @@ in
         type = "iframe";
         name = "Beszel";
         src = "https://${hosts.monitoring}";
-        classes = "h-96 w-full";
+        classes = "h-screen w-full";
       }
     ];
   };
