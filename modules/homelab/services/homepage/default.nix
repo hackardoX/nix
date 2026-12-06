@@ -151,10 +151,6 @@ in
 
       systemd.tmpfiles.rules = [
         "d ${homepageAppDir} 0750 ${homepageUser} ${homepageGroup} -"
-        "d ${homepageAppDir}/config 0750 ${homepageUser} ${homepageGroup} -"
-        # Older deployments generated a services.yaml holding the Beszel
-        # password here. It is now mounted from the Nix store, so drop the copy.
-        "r ${homepageAppDir}/config/services.yaml"
       ];
 
       # Homepage reads the Beszel credentials from these files (see
@@ -216,6 +212,13 @@ in
 
   flake.modules.homeManager.homelab-homepage = { osConfig, pkgs, ... }: {
     config = {
+      systemd.user.tmpfiles.rules = [
+        "d ${homepageAppDir}/config 0750 ${homepageUser} ${homepageGroup} -"
+        # Older deployments generated a services.yaml holding the Beszel
+        # password here. It is now mounted from the Nix store, so drop the copy.
+        "r ${homepageAppDir}/config/services.yaml"
+      ];
+
       services.podman.enable = true;
 
       services.podman.containers.homepage = {
@@ -259,8 +262,16 @@ in
           HOMEPAGE_OIDC_CLIENT_SECRET = osConfig.sops.secrets."homepage/oidc_client_secret".path;
         };
 
-        extraConfig.Container.Memory = "256m";
-        extraConfig.Container.NoNewPrivileges = true;
+        extraConfig = {
+          Unit = {
+            After = [ "systemd-tmpfiles-setup.service" ];
+            Wants = [ "systemd-tmpfiles-setup.service" ];
+          };
+          Container = {
+            Memory = "256m";
+            NoNewPrivileges = true;
+          };
+        };
       };
     };
   };

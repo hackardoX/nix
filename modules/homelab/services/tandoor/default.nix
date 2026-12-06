@@ -72,8 +72,6 @@ in
 
     systemd.tmpfiles.rules = [
       "d ${tandoorAppDir} 0750 ${tandoorUser} ${tandoorGroup} -"
-      "d ${tandoorAppDir}/staticfiles 0750 ${tandoorUser} ${tandoorGroup} -"
-      "d ${tandoorAppDir}/mediafiles 0750 ${tandoorUser} ${tandoorGroup} -"
       "d ${tandoorDataDir} 0750 ${tandoorUser} ${tandoorGroup} -"
       "d ${tandoorDataDir}/postgresql 0750 ${tandoorUser} ${tandoorGroup} -"
       "d ${tandoorDataDir}/postgresql/data 0750 ${tandoorUser} ${tandoorGroup} -"
@@ -169,6 +167,11 @@ in
     in
     {
       config = {
+        systemd.user.tmpfiles.rules = [
+          "d ${tandoorAppDir}/staticfiles 0750 ${tandoorUser} ${tandoorGroup} -"
+          "d ${tandoorAppDir}/mediafiles 0750 ${tandoorUser} ${tandoorGroup} -"
+        ];
+
         services.backup.jobs.tandoor = {
           paths = [
             "${tandoorAppDir}/mediafiles"
@@ -214,6 +217,10 @@ in
           };
 
           extraConfig = {
+            Unit = {
+              After = [ "systemd-tmpfiles-setup.service" ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
+            };
             Container = {
               LogDriver = "journald";
               HealthCmd = "pg_isready -U ${tandoorDbUser} -d ${tandoorDbName}";
@@ -277,7 +284,11 @@ in
 
           extraConfig = {
             Unit = {
-              After = [ "podman-tandoor-db.service" ];
+              After = [
+                "systemd-tmpfiles-setup.service"
+                "podman-tandoor-db.service"
+              ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
               Requires = [ "podman-tandoor-db.service" ];
             };
             Container = {
