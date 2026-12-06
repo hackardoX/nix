@@ -442,6 +442,7 @@ in
         environment = {
           TZ = osConfig.time.timeZone;
           CONTAINER_HOST = "unix:///run/podman/podman.sock";
+          XDG_CONFIG_HOME = "/tmp";
         };
 
         # This user's socket, not /run/podman/podman.sock (root's).
