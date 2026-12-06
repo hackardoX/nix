@@ -69,7 +69,6 @@ in
 
     systemd.tmpfiles.rules = [
       "d ${sureFinanceAppDir} 0750 ${sureFinanceUser} ${sureFinanceGroup} -"
-      "d ${sureFinanceAppDir}/storage 0750 ${sureFinanceUser} ${sureFinanceGroup} -"
       "d ${sureFinanceDataDir} 0750 ${sureFinanceUser} ${sureFinanceGroup} -"
       "d ${sureFinanceDataDir}/postgresql 0750 ${sureFinanceUser} ${sureFinanceGroup} -"
       "d ${sureFinanceDataDir}/postgresql/data 0750 ${sureFinanceUser} ${sureFinanceGroup} -"
@@ -219,6 +218,10 @@ in
     in
     {
       config = {
+        systemd.user.tmpfiles.rules = [
+          "d ${sureFinanceAppDir}/storage 0750 ${sureFinanceUser} ${sureFinanceGroup} -"
+        ];
+
         services.backup.jobs.sure-finance = {
           schedule = "daily";
           retention = "standard";
@@ -260,6 +263,10 @@ in
           };
 
           extraConfig = {
+            Unit = {
+              After = [ "systemd-tmpfiles-setup.service" ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
+            };
             Service = {
               ExecStartPre = [
                 "-/run/current-system/sw/bin/mkdir -p ${sureFinanceDataDir}/postgresql/data"
@@ -290,6 +297,10 @@ in
           volumes = [ "${sureFinanceDataDir}/redis:/data" ];
 
           extraConfig = {
+            Unit = {
+              After = [ "systemd-tmpfiles-setup.service" ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
+            };
             Service = {
               ExecStartPre = [
                 "-/run/current-system/sw/bin/mkdir -p ${sureFinanceDataDir}/redis"
@@ -324,9 +335,11 @@ in
           extraConfig = {
             Unit = {
               After = [
+                "systemd-tmpfiles-setup.service"
                 "podman-sure-finance-db.service"
                 "podman-sure-finance-redis.service"
               ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
               Requires = [
                 "podman-sure-finance-db.service"
                 "podman-sure-finance-redis.service"
@@ -361,9 +374,11 @@ in
           extraConfig = {
             Unit = {
               After = [
+                "systemd-tmpfiles-setup.service"
                 "podman-sure-finance-db.service"
                 "podman-sure-finance-redis.service"
               ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
               Requires = [
                 "podman-sure-finance-db.service"
                 "podman-sure-finance-redis.service"

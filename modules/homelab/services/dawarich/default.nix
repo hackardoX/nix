@@ -65,9 +65,6 @@ in
 
     systemd.tmpfiles.rules = [
       "d ${dawarichAppDir} 0750 ${dawarichUser} ${dawarichGroup} -"
-      "d ${dawarichAppDir}/public 0750 ${dawarichUser} ${dawarichGroup} -"
-      "d ${dawarichAppDir}/watched 0750 ${dawarichUser} ${dawarichGroup} -"
-      "d ${dawarichAppDir}/storage 0750 ${dawarichUser} ${dawarichGroup} -"
       "d ${dawarichDataDir} 0750 ${dawarichUser} ${dawarichGroup} -"
       "d ${dawarichDataDir}/db_data 0750 ${dawarichUser} ${dawarichGroup} -"
       "d ${dawarichDataDir}/postgresql 0750 ${dawarichUser} ${dawarichGroup} -"
@@ -181,6 +178,12 @@ in
     in
     {
       config = {
+        systemd.user.tmpfiles.rules = [
+          "d ${dawarichAppDir}/public 0750 ${dawarichUser} ${dawarichGroup} -"
+          "d ${dawarichAppDir}/watched 0750 ${dawarichUser} ${dawarichGroup} -"
+          "d ${dawarichAppDir}/storage 0750 ${dawarichUser} ${dawarichGroup} -"
+        ];
+
         services.backup.jobs.dawarich = {
           paths = [
             "${dawarichAppDir}/storage"
@@ -226,6 +229,10 @@ in
           };
 
           extraConfig = {
+            Unit = {
+              After = [ "systemd-tmpfiles-setup.service" ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
+            };
             Container = {
               LogDriver = "journald";
               ShmSize = "1g";
@@ -249,6 +256,10 @@ in
           volumes = [ "${dawarichDataDir}/redis:/data" ];
 
           extraConfig = {
+            Unit = {
+              After = [ "systemd-tmpfiles-setup.service" ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
+            };
             Container = {
               LogDriver = "journald";
               Memory = "128m";
@@ -289,9 +300,11 @@ in
           extraConfig = {
             Unit = {
               After = [
+                "systemd-tmpfiles-setup.service"
                 "podman-dawarich-db.service"
                 "podman-dawarich-redis.service"
               ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
               Requires = [
                 "podman-dawarich-db.service"
                 "podman-dawarich-redis.service"
@@ -336,10 +349,12 @@ in
           extraConfig = {
             Unit = {
               After = [
+                "systemd-tmpfiles-setup.service"
                 "podman-dawarich-db.service"
                 "podman-dawarich-redis.service"
                 "podman-dawarich-app.service"
               ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
               Requires = [
                 "podman-dawarich-db.service"
                 "podman-dawarich-redis.service"

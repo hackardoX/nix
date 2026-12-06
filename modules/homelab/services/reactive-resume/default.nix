@@ -109,7 +109,6 @@ in
 
     systemd.tmpfiles.rules = [
       "d ${reactiveResumeAppDir} 0750 ${reactiveResumeUser} ${reactiveResumeGroup} -"
-      "d ${reactiveResumeAppDir}/data 0750 ${reactiveResumeUser} ${reactiveResumeGroup} -"
       "d ${reactiveResumeDataDir} 0750 ${reactiveResumeUser} ${reactiveResumeGroup} -"
       "d ${reactiveResumeDataDir}/postgresql 0750 ${reactiveResumeUser} ${reactiveResumeGroup} -"
       "d ${reactiveResumeDataDir}/postgresql/data 0750 ${reactiveResumeUser} ${reactiveResumeGroup} -"
@@ -159,6 +158,10 @@ in
     in
     {
       config = {
+        systemd.user.tmpfiles.rules = [
+          "d ${reactiveResumeAppDir}/data 0750 ${reactiveResumeUser} ${reactiveResumeGroup} -"
+        ];
+
         services.backup.jobs.reactive-resume = {
           schedule = "daily";
           retention = "standard";
@@ -201,6 +204,10 @@ in
           };
 
           extraConfig = {
+            Unit = {
+              After = [ "systemd-tmpfiles-setup.service" ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
+            };
             Container = {
               LogDriver = "journald";
               HealthCmd = "pg_isready -U ${reactiveResumeDbUser} -d ${reactiveResumeDbName}";
@@ -246,7 +253,11 @@ in
 
           extraConfig = {
             Unit = {
-              After = [ "podman-reactive-resume-db.service" ];
+              After = [
+                "systemd-tmpfiles-setup.service"
+                "podman-reactive-resume-db.service"
+              ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
               Requires = [ "podman-reactive-resume-db.service" ];
             };
             Container = {

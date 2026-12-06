@@ -34,8 +34,6 @@ in
 
     systemd.tmpfiles.rules = [
       "d ${alertingAppDir} 0750 ${alertingUser} ${alertingGroup} -"
-      "d ${alertingAppDir}/alertmanager 0750 ${alertingUser} ${alertingGroup} -"
-      "d ${alertingAppDir}/alertmanager/data 0750 ${alertingUser} ${alertingGroup} -"
     ];
 
     boot.initrd.impermanence.persist.directories = [
@@ -158,6 +156,11 @@ in
     in
     {
       config = {
+        systemd.user.tmpfiles.rules = [
+          "d ${alertingAppDir}/alertmanager 0750 ${alertingUser} ${alertingGroup} -"
+          "d ${alertingAppDir}/alertmanager/data 0750 ${alertingUser} ${alertingGroup} -"
+        ];
+
         xdg.configFile."containers/storage.conf".text = ''
           [storage]
           graphroot = "${alertingAppDir}/containers"
@@ -187,7 +190,13 @@ in
           ];
 
           exec = "--config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager";
-          extraConfig.Container.NoNewPrivileges = true;
+          extraConfig = {
+            Unit = {
+              After = [ "systemd-tmpfiles-setup.service" ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
+            };
+            Container.NoNewPrivileges = true;
+          };
         };
 
         services.podman.containers.alertmanager-ntfy = {
@@ -211,6 +220,10 @@ in
           };
 
           extraConfig = {
+            Unit = {
+              After = [ "systemd-tmpfiles-setup.service" ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
+            };
             Container = {
               LogDriver = "journald";
               Entrypoint = [ "/entrypoint.sh" ];

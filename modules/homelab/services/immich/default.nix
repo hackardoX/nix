@@ -112,11 +112,6 @@ in
 
     systemd.tmpfiles.rules = [
       "d ${immichAppDir} 0750 ${immichUser} ${immichGroup} -"
-      "d ${immichAppDir}/photos 0750 ${immichUser} ${immichGroup} -"
-      "d ${immichAppDir}/ml-models 0750 ${immichUser} ${immichGroup} -"
-      "d ${immichAppDir}/ml-dotcache 0750 ${immichUser} ${immichGroup} -"
-      "d ${immichAppDir}/ml-config 0750 ${immichUser} ${immichGroup} -"
-      "d ${immichAppDir}/config 0750 ${immichUser} ${immichGroup} -"
       "d ${immichDataDir} 0750 ${immichUser} ${immichGroup} -"
       "d ${immichDataDir}/postgresql 0750 ${immichUser} ${immichGroup} -"
       "d ${immichDataDir}/postgresql/data 0750 ${immichUser} ${immichGroup} -"
@@ -234,6 +229,14 @@ in
     in
     {
       config = {
+        systemd.user.tmpfiles.rules = [
+          "d ${immichAppDir}/photos 0750 ${immichUser} ${immichGroup} -"
+          "d ${immichAppDir}/ml-models 0750 ${immichUser} ${immichGroup} -"
+          "d ${immichAppDir}/ml-dotcache 0750 ${immichUser} ${immichGroup} -"
+          "d ${immichAppDir}/ml-config 0750 ${immichUser} ${immichGroup} -"
+          "d ${immichAppDir}/config 0750 ${immichUser} ${immichGroup} -"
+        ];
+
         services.backup.jobs.immich = {
           paths = [
             "${immichAppDir}/photos/library"
@@ -281,6 +284,10 @@ in
           secrets = sharedSecrets;
 
           extraConfig = {
+            Unit = {
+              After = [ "systemd-tmpfiles-setup.service" ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
+            };
             Container = {
               LogDriver = "journald";
               SecurityLabelDisable = false;
@@ -318,6 +325,10 @@ in
           };
 
           extraConfig = {
+            Unit = {
+              After = [ "systemd-tmpfiles-setup.service" ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
+            };
             Container = {
               Memory = "3g";
               NoNewPrivileges = true;
@@ -338,14 +349,20 @@ in
           networkAlias = [ "immich-redis" ];
           volumes = [ "${immichDataDir}/redis:/data" ];
 
-          extraConfig.Container = {
-            LogDriver = "journald";
-            HealthCmd = "redis-cli ping || exit 1";
-            HealthInterval = "5s";
-            HealthTimeout = "5s";
-            HealthRetries = 5;
-            Memory = "128m";
-            NoNewPrivileges = true;
+          extraConfig = {
+            Unit = {
+              After = [ "systemd-tmpfiles-setup.service" ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
+            };
+            Container = {
+              LogDriver = "journald";
+              HealthCmd = "redis-cli ping || exit 1";
+              HealthInterval = "5s";
+              HealthTimeout = "5s";
+              HealthRetries = 5;
+              Memory = "128m";
+              NoNewPrivileges = true;
+            };
           };
         };
 
@@ -372,6 +389,10 @@ in
           };
 
           extraConfig = {
+            Unit = {
+              After = [ "systemd-tmpfiles-setup.service" ];
+              Wants = [ "systemd-tmpfiles-setup.service" ];
+            };
             Container = {
               LogDriver = "journald";
               ShmSize = "128m";
