@@ -75,7 +75,10 @@ let
         !lib.hasInfix "FROM decisions" crowdsecNotifier.script
       ) "crowdsec-ntfy does not query the decisions table"
       ++ lib.optional (
-        !lib.hasInfix "DB=${toString crowdsecDbPath}" crowdsecNotifier.script
+        !(
+          lib.hasInfix "DB=${toString crowdsecDbPath}" crowdsecNotifier.script
+          || lib.hasInfix "DB=\"${toString crowdsecDbPath}\"" crowdsecNotifier.script
+        )
       ) "crowdsec-ntfy does not read the CrowdSec database at ${toString crowdsecDbPath}"
       ++
         lib.optional (crowdsecNotifier.serviceConfig.User != crowdsec.user)
