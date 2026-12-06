@@ -290,13 +290,6 @@ in
 
     systemd.tmpfiles.rules = [
       "d ${monitoringAppDir} 0750 ${monitoringUser} ${monitoringGroup} -"
-      "d ${monitoringAppDir}/grafana 0750 ${monitoringUser} ${monitoringGroup} -"
-      "d ${monitoringAppDir}/grafana/data 0750 ${monitoringUser} ${monitoringGroup} -"
-      "d ${monitoringAppDir}/prometheus 0750 ${monitoringUser} ${monitoringGroup} -"
-      "d ${monitoringAppDir}/prometheus/data 0750 ${monitoringUser} ${monitoringGroup} -"
-      "d ${monitoringAppDir}/loki 0750 ${monitoringUser} ${monitoringGroup} -"
-      "d ${monitoringAppDir}/alloy 0750 ${monitoringUser} ${monitoringGroup} -"
-      "d ${monitoringAppDir}/alloy/data 0750 ${monitoringUser} ${monitoringGroup} -"
       # Alloy bind mounts it, and journald only keeps a persistent journal
       # (Storage=auto) where this directory exists. Same mode as systemd's own
       # tmpfiles rule for it.
@@ -392,6 +385,16 @@ in
         graphroot = "${monitoringAppDir}/containers"
       '';
 
+      systemd.user.tmpfiles.rules = [
+        "d ${monitoringAppDir}/grafana 0750 ${monitoringUser} ${monitoringGroup} -"
+        "d ${monitoringAppDir}/grafana/data 0750 ${monitoringUser} ${monitoringGroup} -"
+        "d ${monitoringAppDir}/prometheus 0750 ${monitoringUser} ${monitoringGroup} -"
+        "d ${monitoringAppDir}/prometheus/data 0750 ${monitoringUser} ${monitoringGroup} -"
+        "d ${monitoringAppDir}/loki 0750 ${monitoringUser} ${monitoringGroup} -"
+        "d ${monitoringAppDir}/alloy 0750 ${monitoringUser} ${monitoringGroup} -"
+        "d ${monitoringAppDir}/alloy/data 0750 ${monitoringUser} ${monitoringGroup} -"
+      ];
+
       # Dashboards and users live in Grafana's SQLite database; the datasources
       # are provisioned from this file. The dump is a consistent copy of the
       # live database.
@@ -425,9 +428,15 @@ in
 
         exec = "--config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=30d";
 
-        extraConfig.Container = {
-          LogDriver = "journald";
-          NoNewPrivileges = true;
+        extraConfig = {
+          Unit = {
+            After = [ "systemd-tmpfiles-setup.service" ];
+            Wants = [ "systemd-tmpfiles-setup.service" ];
+          };
+          Container = {
+            LogDriver = "journald";
+            NoNewPrivileges = true;
+          };
         };
       };
 
@@ -450,10 +459,16 @@ in
           "%t/podman/podman.sock:/run/podman/podman.sock:ro"
         ];
 
-        extraConfig.Container = {
-          LogDriver = "journald";
-          SecurityLabelDisable = true;
-          NoNewPrivileges = true;
+        extraConfig = {
+          Unit = {
+            After = [ "systemd-tmpfiles-setup.service" ];
+            Wants = [ "systemd-tmpfiles-setup.service" ];
+          };
+          Container = {
+            LogDriver = "journald";
+            SecurityLabelDisable = true;
+            NoNewPrivileges = true;
+          };
         };
       };
 
@@ -490,9 +505,15 @@ in
         secrets.GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET =
           osConfig.sops.secrets."monitoring/oidc_client_secret".path;
 
-        extraConfig.Container = {
-          LogDriver = "journald";
-          NoNewPrivileges = true;
+        extraConfig = {
+          Unit = {
+            After = [ "systemd-tmpfiles-setup.service" ];
+            Wants = [ "systemd-tmpfiles-setup.service" ];
+          };
+          Container = {
+            LogDriver = "journald";
+            NoNewPrivileges = true;
+          };
         };
       };
 
@@ -512,9 +533,15 @@ in
         # The image reads /etc/loki/local-config.yaml unless told otherwise.
         exec = "-config.file=/etc/loki/config.yml";
 
-        extraConfig.Container = {
-          LogDriver = "journald";
-          NoNewPrivileges = true;
+        extraConfig = {
+          Unit = {
+            After = [ "systemd-tmpfiles-setup.service" ];
+            Wants = [ "systemd-tmpfiles-setup.service" ];
+          };
+          Container = {
+            LogDriver = "journald";
+            NoNewPrivileges = true;
+          };
         };
       };
 
@@ -535,12 +562,18 @@ in
 
         exec = "run --server.http.listen-addr=0.0.0.0:${toString alloyPort} --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy";
 
-        extraConfig.Container = {
-          LogDriver = "journald";
-          # Rootless containers drop the user's supplementary groups. The
-          # journal is only readable by systemd-journal.
-          GroupAdd = "keep-groups";
-          NoNewPrivileges = true;
+        extraConfig = {
+          Unit = {
+            After = [ "systemd-tmpfiles-setup.service" ];
+            Wants = [ "systemd-tmpfiles-setup.service" ];
+          };
+          Container = {
+            LogDriver = "journald";
+            # Rootless containers drop the user's supplementary groups. The
+            # journal is only readable by systemd-journal.
+            GroupAdd = "keep-groups";
+            NoNewPrivileges = true;
+          };
         };
       };
     };
