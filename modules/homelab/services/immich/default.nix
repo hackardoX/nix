@@ -24,7 +24,6 @@ let
     };
     oauth = {
       enabled = true;
-      # Set to true once SSO is confirmed working.
       autoLaunch = false;
       autoRegister = true;
       buttonText = "Login with Authelia";
@@ -275,8 +274,7 @@ in
 
           environment = sharedEnv // {
             IMMICH_CONFIG_FILE = "/config/immich.json";
-            # TODO: Set to "false" after creating the admin account.
-            IMMICH_ALLOW_SETUP = "true";
+            IMMICH_ALLOW_SETUP = "false";
             IMMICH_TRUSTED_PROXIES = "10.89.0.0/16";
           };
 
