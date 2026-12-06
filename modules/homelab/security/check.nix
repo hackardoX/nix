@@ -36,6 +36,8 @@ let
   acquiredFiles = lib.concatMap (a: a.filenames or [ ]) crowdsec.settings.acquisitions;
   caddyAccessLog = "/var/lib/caddy/access.log";
   bouncerKey = "/var/lib/crowdsec-caddy-bouncer/api-key";
+  crowdsecNotifier = host.systemd.services.crowdsec-ntfy or null;
+  crowdsecDbPath = crowdsec.settings.config.db_config.db_path;
 
   crowdsecFailures =
     lib.optional (
@@ -59,12 +61,29 @@ let
     ++ lib.optional (
       !lib.hasInfix "${bouncerKey}" host.systemd.services.crowdsec-caddy-bouncer-register.script
     ) "crowdsec-caddy-bouncer-register does not write ${bouncerKey}"
-    ++ lib.optional (
-      host.services.crowdsec.settings.config.api.server.listen_uri != "127.0.0.1:8080"
-    ) "crowdsec LAPI listens on ${host.services.crowdsec.settings.config.api.server.listen_uri}, Caddy expects 127.0.0.1:8080"
+    ++
+      lib.optional (host.services.crowdsec.settings.config.api.server.listen_uri != "127.0.0.1:8080")
+        "crowdsec LAPI listens on ${host.services.crowdsec.settings.config.api.server.listen_uri}, Caddy expects 127.0.0.1:8080"
     ++ lib.optional (
       (host.services.crowdsec.settings.config.prometheus.listen_addr or "") != "127.0.0.1"
-    ) "crowdsec metrics are not bound to 127.0.0.1";
+    ) "crowdsec metrics are not bound to 127.0.0.1"
+    ++ lib.optional (
+      crowdsecNotifier == null
+    ) "systemd.services.crowdsec-ntfy is missing, so new bans are not notified"
+    ++ lib.optionals (crowdsecNotifier != null) (
+      lib.optional (
+        !lib.hasInfix "FROM decisions" crowdsecNotifier.script
+      ) "crowdsec-ntfy does not query the decisions table"
+      ++ lib.optional (
+        !lib.hasInfix "DB=${toString crowdsecDbPath}" crowdsecNotifier.script
+      ) "crowdsec-ntfy does not read the CrowdSec database at ${toString crowdsecDbPath}"
+      ++
+        lib.optional (crowdsecNotifier.serviceConfig.User != crowdsec.user)
+          "crowdsec-ntfy runs as ${crowdsecNotifier.serviceConfig.User}, not as ${crowdsec.user}, so it cannot read the database"
+      ++ lib.optional (
+        !lib.hasAttr "crowdsec-ntfy" host.systemd.timers
+      ) "systemd.timers.crowdsec-ntfy is missing, so the database is never polled"
+    );
 
   validateFail2ban =
     pkgs:
@@ -100,15 +119,13 @@ in
       }
       // lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "aarch64-linux") {
         "homelab/validate-fail2ban" = validateFail2ban pkgs;
-        "homelab/validate-systemd-crowdsec" =
-          mkSystemdCheck host pkgs "homelab/validate-systemd-crowdsec"
-            [
-              "crowdsec.service"
-              "crowdsec-setup.service"
-              "crowdsec-firewall-bouncer.service"
-              "crowdsec-firewall-bouncer-register.service"
-              "crowdsec-caddy-bouncer-register.service"
-            ];
+        "homelab/validate-systemd-crowdsec" = mkSystemdCheck host pkgs "homelab/validate-systemd-crowdsec" [
+          "crowdsec.service"
+          "crowdsec-setup.service"
+          "crowdsec-firewall-bouncer.service"
+          "crowdsec-firewall-bouncer-register.service"
+          "crowdsec-caddy-bouncer-register.service"
+        ];
         "homelab/validate-systemd-fail2ban" = mkSystemdCheck host pkgs "homelab/validate-systemd-fail2ban" [
           "fail2ban.service"
         ];
