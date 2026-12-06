@@ -76,7 +76,7 @@
             };
 
             filesystem = {
-              allow = [ "$HOME/.cargo" ] ++ a.allow;
+              allow = [ "$XDG_CONFIG_HOME/.cargo" ] ++ a.allow;
               read = cfg.readPaths ++ a.read;
               unix_socket = [ "/nix/var/nix/daemon-socket/socket" ];
               deny = [
