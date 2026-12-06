@@ -20,17 +20,16 @@
           443
         ];
         useDHCP = lib.mkForce true;
+        # IPv4 only: this host has no IPv6 route. Go resolvers hard-fail on
+        # unreachable IPv6 nameservers (breaks Caddy's ACME DNS propagation
+        # check), so none are listed.
         nameservers = lib.mkDefault [
           # Cloudflare DNS
           "1.1.1.1"
           "1.0.0.1"
-          "2606:4700:4700::1111"
-          "2606:4700:4700::1001"
           # Google DNS
           "8.8.8.8"
           "8.8.4.4"
-          "2001:4860:4860::8888"
-          "2001:4860:4860::8844"
         ];
       };
 
