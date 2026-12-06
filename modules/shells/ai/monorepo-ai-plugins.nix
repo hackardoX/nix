@@ -1,7 +1,8 @@
 { config, ... }:
 let
   # Private GitLab repo, fetched over SSH with the key of whoever evaluates. Lazy: only forced
-  # when a user imports the module below. The URL is base64 like the user emails.
+  # when a user imports the module below with `monorepo-ai-plugins.enable` left on (the default);
+  # the CI runner has no key for it, so Proton-MacBook-Pro-CI disables the module.
   # To update, replace `rev` with the head of `main` (`git ls-remote <url> main`).
   src = fetchGit {
     url = config.flake.lib.fromBase64 "c3NoOi8vZ2l0QGdpdGxhYi5wcm90b250ZWNoLmNoL3Byb3Rvbi9jbGllbnRzL21vbm9yZXBvLWFpLXBsdWdpbnMuZ2l0";
@@ -38,20 +39,25 @@ in
       );
     in
     {
-      config = lib.mkMerge [
-        {
-          programs.opencode.skills = opencodeSkills;
-          # Appended to the list other modules set; the sandbox and service configs derive from it.
-          programs.opencode.settings.instructions = map expand (profile.instructions or [ ]);
-        }
-        (lib.mkIf claudeCode.enable {
-          programs.claude-code = {
-            marketplaces.${marketplace.name} = src;
-            settings.enabledPlugins = lib.listToAttrs (
-              map (plugin: lib.nameValuePair "${plugin.name}@${marketplace.name}" true) marketplace.plugins
-            );
-          };
-        })
-      ];
+      options.monorepo-ai-plugins.enable = lib.mkEnableOption "the monorepo AI plugins" // {
+        default = true;
+      };
+
+      config = lib.mkIf hmArgs.config.monorepo-ai-plugins.enable (
+        lib.mkMerge [
+          {
+            programs.opencode.skills = opencodeSkills;
+            programs.opencode.settings.instructions = map expand (profile.instructions or [ ]);
+          }
+          (lib.mkIf claudeCode.enable {
+            programs.claude-code = {
+              marketplaces.${marketplace.name} = src;
+              settings.enabledPlugins = lib.listToAttrs (
+                map (plugin: lib.nameValuePair "${plugin.name}@${marketplace.name}" true) marketplace.plugins
+              );
+            };
+          })
+        ]
+      );
     };
 }
