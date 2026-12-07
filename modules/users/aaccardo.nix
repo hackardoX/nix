@@ -67,6 +67,7 @@
       git
       github
       gitlab
+      github-cli
       gitlab-cli
       keep-awake
       mcp-atlassian
