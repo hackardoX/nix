@@ -49,6 +49,8 @@
         key = "";
         format = "yaml";
         group = "wheel";
+        # The script reads a fixed path, so the unit itself does not change with the secret.
+        restartUnits = [ "setup-iwd-wifi.service" ];
       };
 
       systemd.services.setup-iwd-wifi = {

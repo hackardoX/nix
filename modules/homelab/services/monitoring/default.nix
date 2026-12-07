@@ -181,6 +181,13 @@ let
         source_labels = ["__journal__hostname"]
         target_label  = "hostname"
       }
+
+      // Each service user runs its own podman: the Dawarich and Homepage users both run
+      // homelab-beszel-agent, so the container name alone does not tell their logs apart.
+      rule {
+        source_labels = ["__journal__uid"]
+        target_label  = "service_uid"
+      }
     }
 
     loki.source.journal "containers" {
@@ -460,9 +467,15 @@ in
         ];
 
         extraConfig = {
+          # The unit bind-mounts the user's podman socket, so it must wait until the socket is
+          # listening (same as docker-socket-proxy).
           Unit = {
-            After = [ "systemd-tmpfiles-setup.service" ];
+            After = [
+              "systemd-tmpfiles-setup.service"
+              "podman.socket"
+            ];
             Wants = [ "systemd-tmpfiles-setup.service" ];
+            Requires = [ "podman.socket" ];
           };
           Container = {
             LogDriver = "journald";
