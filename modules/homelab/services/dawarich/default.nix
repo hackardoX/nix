@@ -13,7 +13,7 @@ let
   hosts = config.flake.meta.reverse-proxy.hosts;
   domain = config.flake.meta.reverse-proxy.domain;
   reverseProxyPort = config.flake.meta.reverse-proxy.ports.dawarich;
-  dawarichImage = "docker.io/freikin/dawarich:1.12.0@sha256:e66b6742768d0b0d055f031bfc2c1fb87b45389f0564d6503cd654b18389aa0b";
+  dawarichImage = "docker.io/freikin/dawarich:1.24.0@sha256:5634307e9c9a50abf86112dbda896ea20fc4116c51cf90e391b9c8633b563cf1";
   dawarichPort = 3000;
   dawarichDbName = "dawarich";
   dawarichDbUser = "dawarich";
@@ -207,7 +207,7 @@ in
         services.podman.networks.dawarich.driver = "bridge";
 
         services.podman.containers.dawarich-db = {
-          image = "docker.io/imresamu/postgis:17-3.5-alpine@sha256:7f25892b7cb34c2bbb33e597b24430957da748a14ce1a4821a28d8c2935c9758";
+          image = "docker.io/imresamu/postgis:17-3.6-alpine@sha256:dc4d25789608f0b46067879006b4cdb6416cd7c725fb1f3abaef90585b381011";
           autoStart = true;
           userNS = "keep-id:uid=999,gid=999";
           dropCapabilities = [ "ALL" ];
@@ -247,7 +247,7 @@ in
         };
 
         services.podman.containers.dawarich-redis = {
-          image = "docker.io/library/redis:8.8.0@sha256:234c902a2db49461a129e2d4aeff85b28cf20187ed274a67f6e50995fa713c7b";
+          image = "docker.io/library/redis:8.12.1@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96";
           autoStart = true;
           userNS = "keep-id:uid=999,gid=999";
           dropCapabilities = [ "ALL" ];
