@@ -166,7 +166,10 @@
           # Husky hooks (core.hooksPath = .husky/_): git execs them from the worktree, and
           # they are `#!/usr/bin/env sh` scripts. Accepted: the session can write .husky/*,
           # so this runs session-controlled code inside the git sandbox (no network, writes
-          # limited to the grants above). Raw rules do not expand $WORKDIR (checked with
+          # limited to the grants above). Known gap: nono attributes a command a hook runs
+          # to its git ancestor, so a hook can still call `ssh` and the signer through the
+          # git edges below, with network and the ssh agent. No argv rule tells a hook's
+          # call from git's own transport. Raw rules do not expand $WORKDIR (checked with
           # `nono profile show`), so the regex is anchored to workmux worktrees
           # (<worktreesDir>/<project>/<handle>/.../.husky/...) plus the shebang interpreters.
           # macOS /bin/sh is a wrapper that execs /bin/bash (/private/var/select/sh), so both
@@ -182,6 +185,11 @@
           # Linked-worktree admin files: a rewritten commondir/gitdir can redirect git
           # to a session-controlled config.
           ''(deny file-write* (regex #"/\.[gG][iI][tT]/(([wW][oO][rR][kK][tT][rR][eE][eE][sS]|[mM][oO][dD][uU][lL][eE][sS])/.+/)?([cC][oO][mM][mM][oO][nN][dD][iI][rR]|[gG][iI][tT][dD][iI][rR])$"))''
+          # The linked worktree's own `.git` file (`gitdir: ...`): a hook rewriting it would
+          # point git at a repo dir under the worktree, with a config the session wrote. Git never
+          # writes the `.git` entry itself (only what is inside it), and the entry of a real
+          # checkout is a dir, so this does not touch ordinary git writes.
+          ''(deny file-write* (regex #"/\.[gG][iI][tT]$"))''
           # Project config that runs unsandboxed later (MCP, Claude hooks, workmux panes).
           ''(deny file-write* (regex #"/(\.[cC][lL][aA][uU][dD][eE](/.*)?|\.[mM][cC][pP]\.[jJ][sS][oO][nN]|\.[wW][oO][rR][kK][mM][uU][xX]\.[yY][aA]?[mM][lL])$"))''
         ];
@@ -241,6 +249,43 @@
             invocation_policy = {
               default = "allow";
               deny = gitNestedDenies;
+            };
+          };
+
+          # Git run by gh: read-only lookups of the repo's remotes and branch config, enough for
+          # `gh pr create --head <branch> --base <branch>` (gh 2.106 runs `remote -v` and
+          # `config --get-regexp` for remote.*.gh-resolved and branch.<name>.*). No writes,
+          # network or credentials, and any other argv is denied, so gh cannot infer the current
+          # branch: the agent passes it. The session edge cannot serve this: it denies `config`.
+          from.gh = {
+            sandbox = {
+              inherit (gitSandboxBase) fs_read_file environment;
+              fs_read = gitSandboxBase.fs_read ++ [
+                "$WORKDIR"
+                "@git:common-dir"
+                "@git:toplevel"
+              ];
+              unsafe_macos_seatbelt_rules = [
+                ''(allow process-exec* (subpath "/nix/store"))''
+              ];
+            };
+
+            invocation_policy = {
+              default = "deny";
+              allow = [
+                {
+                  argv.prefix = [
+                    "config"
+                    "--get-regexp"
+                  ];
+                }
+                {
+                  argv.exact = [
+                    "remote"
+                    "-v"
+                  ];
+                }
+              ];
             };
           };
 

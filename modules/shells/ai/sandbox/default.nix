@@ -76,7 +76,8 @@
             };
 
             filesystem = {
-              allow = [ "$XDG_CONFIG_HOME/.cargo" ] ++ a.allow;
+              # CARGO_HOME (modules/languages/rust.nix).
+              allow = [ "$XDG_DATA_HOME/cargo" ] ++ a.allow;
               read = cfg.readPaths ++ a.read;
               unix_socket = [ "/nix/var/nix/daemon-socket/socket" ];
               deny = [
@@ -122,6 +123,10 @@
             # top-level workspace entry into a Rust `.tmpXXXXXX` dir under $TMPDIR. Only the denied
             # names are re-allowed, and only directly in such a dir (not .git: the splicer skips it). A
             # write through a link there still resolves to the denied real path.
+            # The last rule denies the contents of real .git dirs in the cache again: a checkout there
+            # would otherwise let the session rewrite its .git/config, which runs when you use git in
+            # it. The link's own entry (Bazel's .git) stays writable, and a write through the link
+            # resolves to the denied real path.
             # The iokit-open rule lets Bazel's server register for system power events
             # (IORegisterForSystemPower); without it the server dies with
             # "CHECK failed: (suspend_state.connect_port) != (0)".
@@ -137,6 +142,7 @@
               ''(deny file-write* (regex #"/${anyCase "\\.opencode"}(/.*)?$"))''
               ''(allow file-write* (subpath "${hmArgs.config.xdg.cacheHome}"))''
               ''(allow file-write* (regex #"^/(private/)?var/folders/[^/]+/[^/]+/T/[.]tmp[A-Za-z0-9]+/(${anyCase "\\.claude"}|${anyCase "\\.mcp\\.json"}|${anyCase "\\.workmux\\.y"}(${anyCase "a"})?${anyCase "ml"}|${anyCase "opencode\\.json"}(${anyCase "c"})?|${anyCase "\\.opencode"})$"))''
+              ''(deny file-write* (regex #"^${lib.escapeRegex hmArgs.config.xdg.cacheHome}/(.+/)?${anyCase "\\.git"}/.+"))''
             ];
           }
           // lib.optionalAttrs (cfg.commandPolicies != { }) {
@@ -170,6 +176,9 @@
                 pkgs.gnugrep
               ]
             }"
+            # nono skips a missing --allow directory, and a root created later is not added to a
+            # running sandbox (the shared service lives for days), so the roots must exist first.
+            ${lib.getExe' pkgs.coreutils "mkdir"} -p ${lib.escapeShellArgs cfg.trustedRoots}
             exec ${nono}/bin/nono run --silent --profile ${profilePath name} --allow-cwd ${
               lib.concatMapStringsSep " " (d: "--allow ${lib.escapeShellArg d}") cfg.trustedRoots
             } -- ${a.command} "$@"

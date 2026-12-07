@@ -94,6 +94,9 @@ let
                 lib.optional (
                   !lib.elem "${dump}.service" (unitCfg.Wants or [ ])
                 ) "${user}: ${unit}.service does not Want ${dump}.service"
+                ++ lib.optional (
+                  !lib.elem "${dump}.service" (unitCfg.After or [ ])
+                ) "${user}: ${unit}.service does not start After ${dump}.service"
                 ++
                   lib.optional (lib.elem "${dump}.service" (unitCfg.Requires or [ ]))
                     "${user}: ${unit}.service Requires ${dump}.service, a failed dump would skip the backup without an alert"

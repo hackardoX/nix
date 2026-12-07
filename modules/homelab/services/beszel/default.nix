@@ -26,18 +26,21 @@ in
     href = "https://${hosts.monitoring}";
     siteMonitor = "http://localhost:${toString beszelHubPort}";
     pingPort = beszelHubPort;
-    widget = config.flake.lib.beszel.mkWidget {
-      systemId = "HomeLab";
-    };
-    # The browser loads the iframe, not Homepage, so src is the public URL.
-    # The Caddy vhost below must allow Homepage to frame it.
+    # Both go in `widgets`: Homepage appends a singular `widget` after `widgets` when it renders,
+    # but its widget API then looks the index up in the raw `widgets` list, which has no entry for
+    # it (403 "Unknown proxy service type").
     widgets = [
+      # The browser loads the iframe, not Homepage, so src is the public URL.
+      # The Caddy vhost below must allow Homepage to frame it.
       {
         type = "iframe";
         name = "Beszel";
         src = "https://${hosts.monitoring}";
         classes = "h-screen w-full";
       }
+      (config.flake.lib.beszel.mkWidget {
+        systemId = "HomeLab";
+      })
     ];
   };
 

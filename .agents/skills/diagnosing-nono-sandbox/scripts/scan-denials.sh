@@ -15,8 +15,9 @@ top=30
 state=${XDG_STATE_HOME:-$HOME/.local/state}
 data=${XDG_DATA_HOME:-$HOME/.local/share}
 
-# Permission-style failures plus nono's command-policy denials and Seatbelt kernel denials.
-signature='EPERM|EACCES|EROFS|Operation not permitted|Permission denied|command policy denied|Sandbox: .*deny\('
+# Permission-style failures plus nono's command-policy denials, Seatbelt kernel denials and the
+# proxy refusals of the network allowlist.
+signature='EPERM|EACCES|EROFS|Operation not permitted|Permission denied|command policy denied|Sandbox: .*deny\(|[Pp]roxy 403|[Hh]ost denied'
 
 if [ "${1:-}" = "--list" ]; then
   # Each configured harness has a `nono-profile-<name>` exporter (sandbox/default.nix).
@@ -55,6 +56,11 @@ case $harness in
 opencode)
   sources=("$data/opencode/log")
   ;;
+opencode-service)
+  # The launchd agent's stdout and stderr (sandbox/opencode.nix), plus the server's own log: the
+  # service shares OpenCode's data dir.
+  sources=("$state/opencode-service" "$data/opencode/log")
+  ;;
 claude-code)
   # CLAUDE_CONFIG_DIR of the sandboxed harness (sandbox/claude-code.nix), plus the MCP logs
   # Claude Code keeps in the user cache.
@@ -88,8 +94,10 @@ status() {
   if [ ! -e "$1" ]; then echo missing; elif [ -d "$1" ] && ! ls "$1" >/dev/null 2>&1; then echo unreadable; else echo ok; fi
 }
 
+# The file list is NUL-delimited so paths with spaces or quotes survive. errs collects what could
+# not be read: find and grep errors are evidence gaps, not noise.
 skipped=0
-files=$(mktemp) && trap 'rm -f "$files"' EXIT
+files=$(mktemp) && errs=$(mktemp) && trap 'rm -f "$files" "$errs"' EXIT
 for s in "${sources[@]}"; do
   st=$(status "$s")
   if [ "$st" = unreadable ]; then
@@ -97,14 +105,14 @@ for s in "${sources[@]}"; do
   elif [ "$st" = missing ]; then
     echo "MISSING: $s"
   elif [ -d "$s" ]; then
-    find "$s" -type f \( -name '*.log' -o -name '*.txt' -o -name '*.jsonl' \) -mtime "-$days" 2>/dev/null >>"$files"
-    skipped=$((skipped + $(find "$s" -type f \( -name '*.log' -o -name '*.txt' -o -name '*.jsonl' \) -mtime "+$days" 2>/dev/null | wc -l)))
+    find "$s" -type f \( -name '*.log' -o -name '*.txt' -o -name '*.jsonl' \) -mtime "-$days" -print0 2>>"$errs" >>"$files"
+    skipped=$((skipped + $(find "$s" -type f \( -name '*.log' -o -name '*.txt' -o -name '*.jsonl' \) -mtime "+$days" -print0 2>/dev/null | tr -cd '\0' | wc -c)))
   else
-    echo "$s" >>"$files"
+    printf '%s\0' "$s" >>"$files"
   fi
 done
 
-echo "files scanned: $(wc -l <"$files" | tr -d ' ') (modified in the last $days days; $skipped older skipped, use --days)"
+echo "files scanned: $(tr -cd '\0' <"$files" | wc -c | tr -d ' ') (modified in the last $days days; $skipped older skipped, use --days)"
 
 # macOS Seatbelt denials never reach app logs. `log` refuses to run inside the sandbox.
 seatbelt() {
@@ -119,7 +127,7 @@ seatbelt() {
 {
   # The agent's own shell commands are logged too ("spawning process"), and would match their own
   # grep patterns.
-  [ -s "$files" ] && xargs grep -hE "$signature" <"$files" 2>/dev/null | grep -v 'spawning process'
+  [ -s "$files" ] && xargs -0 grep -hE "$signature" <"$files" 2>>"$errs" | grep -v 'spawning process'
   seatbelt
 } | SIG=$signature awk '
   {
@@ -146,3 +154,9 @@ seatbelt() {
   }
   END { for (l in n) printf "%7d  %s  %s  %s\n", n[l], first[l], last[l], l }
 ' | sort -rn | head -n "$top"
+
+# A file can answer to `ls` and still refuse its content, and find stops at a directory it cannot
+# enter: the lines above are then incomplete.
+if [ -s "$errs" ]; then
+  sort -u "$errs" | sed 's/^/UNREADABLE: /'
+fi
