@@ -531,7 +531,7 @@ in
       };
 
       services.podman.containers.loki = {
-        image = "docker.io/grafana/loki:3.7.9";
+        image = "docker.io/grafana/loki:3.7.11";
         autoStart = true;
         userNS = "keep-id:uid=10001,gid=10001";
         ports = [ "127.0.0.1:${toString lokiPort}:${toString lokiPort}" ];
