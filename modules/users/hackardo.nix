@@ -76,8 +76,8 @@
       file-sync
       git
       github
+      github-cli
       gitlab
-      mcp-github
       media
       shell
       sops

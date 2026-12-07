@@ -3,7 +3,7 @@
   # forges/github.nix session vars) with no argv policy. Inside the nono sandbox
   # it runs through a broker: the token is injected into the brokered process and
   # kept out of the agent environment/files, with an explicit argv policy.
-  flake.modules.homeManager.mcp-github =
+  flake.modules.homeManager.github-cli =
     hmArgs@{
       lib,
       options,
