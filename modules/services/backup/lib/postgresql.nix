@@ -26,7 +26,7 @@
 
       mkdir -p "$OUT_DIR"
 
-      ${runner} pg_dumpall -U "${instanceCfg.user}" --clean \
+      ${runner} pg_dumpall -U "${instanceCfg.user}" --clean --if-exists \
         | ${pkgs.gzip}/bin/gzip -${toString instanceCfg.compressionLevel} > "$TMP_FILE"
 
       mv "$TMP_FILE" "$FINAL_FILE"
@@ -38,9 +38,11 @@
   # homelab/backup-restore-postgres check.
   #
   # A --clean dump of a whole cluster always produces a few errors, such as the
-  # one for dropping the role it runs as. Those are expected and not shown. Any
-  # other error is listed and the script exits with 3, because the database may
-  # be half restored.
+  # one for dropping the role it runs as. Those are expected and not shown. So
+  # are the errors for dropping a role or database that is not there, which a
+  # dump made without --if-exists (the older snapshots) gives when it is replayed
+  # into a cluster that lacks them. Any other error is listed and the script
+  # exits with 3, because the database may be half restored.
   flake.lib.backup.mkPostgresRestoreScript =
     pkgs:
     pkgs.writeShellApplication {
@@ -68,7 +70,7 @@
         fi
 
         unexpected=$(grep -E 'ERROR|FATAL' "$errors" \
-          | grep -Ev 'current user cannot be dropped|already exists|cannot be dropped because some objects depend on it|cannot drop the currently open database' \
+          | grep -Ev 'current user cannot be dropped|already exists|cannot be dropped because some objects depend on it|cannot drop the currently open database|ERROR: +(role|database) "[^"]*" does not exist' \
           || true)
         if [ -n "$unexpected" ]; then
           echo "postgres-restore: unexpected errors while replaying $dump:" >&2

@@ -25,6 +25,7 @@ in
       jobs = jobsOf config;
       socketDir = config.services.backup-gateway.socketDir;
       systemctl = config.systemd.package;
+      sqliteRestore = lib.getExe (mkSqliteRestoreScript pkgs);
 
       jobNames = lib.concatMapStringsSep " " (j: j.name) jobs;
       timerUnits = j: map (provider: "restic-backups-${j.name}-${provider}") j.job.providers;
@@ -33,6 +34,7 @@ in
         name = "backup-run";
         runtimeInputs = [
           pkgs.coreutils
+          pkgs.util-linux
           systemctl
         ];
         text = ''
@@ -63,8 +65,15 @@ in
           }
 
           run_job() {
-            local job=$1 uid start unit result status=0
+            local job=$1 uid start unit result lock status=0
             job_info "$job" || die "unknown job '$job'"
+            # backup-restore holds the same lock while it puts the job's data back.
+            exec {lock}> "/run/lock/backup-$job.lock"
+            if ! flock -n "$lock"; then
+              echo "== $job: a backup-restore or another backup-run is running, nothing started" >&2
+              exec {lock}>&-
+              return 1
+            fi
             uid=$(id -u "$user")
             for unit in "''${units[@]}"; do
               start=$(date +%s)
@@ -85,6 +94,7 @@ in
                 status=1
               fi
             done
+            exec {lock}>&-
             return "$status"
           }
 
@@ -113,6 +123,7 @@ in
         runtimeInputs = [
           pkgs.coreutils
           pkgs.gzip
+          pkgs.jq
           pkgs.restic
           pkgs.util-linux
           systemctl
@@ -214,8 +225,11 @@ in
               }
               dir=$1
               snapshot=''${2:-latest}
-              mkdir -p "$dir"
-              chmod 0700 "$dir"
+              # Only a directory made here is private: an existing one keeps its mode.
+              if [ ! -e "$dir" ]; then
+                mkdir -p "$dir"
+                chmod 0700 "$dir"
+              fi
               restic restore "$snapshot" --target "$dir"
               echo "restored $snapshot of $job into $dir"
               ;;
@@ -267,11 +281,17 @@ in
                 die "$job: only a PostgreSQL database in a podman container can be restored"
               fi
 
+              # One snapshot for the whole restore. restic looks "latest" up again
+              # on every call, so a backup that finishes half way would give the
+              # database of one snapshot and the files of the next.
+              snapshot_id=$(restic snapshots --json "$snapshot" | jq -r 'if length == 1 then .[0].id else empty end')
+              [ -n "$snapshot_id" ] || die "'$snapshot' does not match exactly one snapshot"
+
               ts=$(date +%Y%m%dT%H%M%S)
               safety=$safety_base/pre-restore-$ts
 
               echo "job:       $job (user $user)"
-              restic snapshots "$snapshot"
+              restic snapshots "$snapshot_id"
               echo "stops:     timers of ''${services[*]}; containers ''${stop[*]}"
               if [ "$do_files" = 1 ]; then
                 echo "files:     ''${paths[*]} (restored in place, files that are not in the snapshot stay)"
@@ -290,6 +310,11 @@ in
                   *) die "aborted" ;;
                 esac
               fi
+
+              # backup-run takes the same lock, so it cannot start a backup of this
+              # job while the data is being put back. It goes with this process.
+              exec {lock}> "/run/lock/backup-$job.lock"
+              flock -n "$lock" || die "$job: a backup-run or another backup-restore is running"
 
               uid=$(id -u "$user")
               stage=$(mktemp -d /var/tmp/backup-restore.XXXXXX)
@@ -313,28 +338,65 @@ in
 
               # Everything that can be checked without touching the live data comes first.
               if [ "$do_db" = 1 ]; then
-                restic restore "$snapshot" --target "$stage" --include "$dump"
+                restic restore "$snapshot_id" --target "$stage" --include "$dump"
                 [ -s "$stage$dump" ] || die "the snapshot has no dump at $dump"
                 gzip -t "$stage$dump"
+                if [ "$db_type" = sqlite ]; then
+                  ${sqliteRestore} --check "$stage$dump"
+                fi
               fi
+
+              unit_state() {
+                user_systemctl show --property=ActiveState --value "$1"
+              }
+              is_up() {
+                case "$(unit_state "$1")" in
+                  active | activating | reloading) return 0 ;;
+                  *) return 1 ;;
+                esac
+              }
+
+              timers=()
               for unit in "''${services[@]}"; do
-                if user_systemctl is-active --quiet "$unit.service"; then
-                  die "$unit.service is running, retry when the backup is done"
+                timers+=("$unit.timer")
+              done
+              containers=()
+              for container in "''${stop[@]}"; do
+                containers+=("podman-$container.service")
+              done
+
+              # Note what runs before anything is stopped: stopping a container also
+              # stops the ones that Require it, and those would then look idle.
+              for unit in "''${timers[@]}" "''${containers[@]}"; do
+                if is_up "$unit"; then
+                  resume+=("$unit")
                 fi
               done
 
-              stop_unit() {
-                if user_systemctl is-active --quiet "$1"; then
-                  resume+=("$1")
-                fi
-                user_systemctl stop "$1"
-              }
+              # Timers first, and only then look for a backup that is running: a
+              # timer that fires between the look and the stop would start one on
+              # the files below. Stopping a timer does not stop its service.
               stopped=1
-              for unit in "''${services[@]}"; do
-                stop_unit "$unit.timer"
+              for unit in "''${timers[@]}"; do
+                user_systemctl stop "$unit"
               done
-              for container in "''${stop[@]}"; do
-                stop_unit "podman-$container.service"
+              for unit in "''${services[@]}"; do
+                state=$(unit_state "$unit.service")
+                case "$state" in
+                  inactive | failed) ;;
+                  *)
+                    for timer in "''${resume[@]}"; do
+                      case "$timer" in
+                        *.timer) user_systemctl start "$timer" ;;
+                      esac
+                    done
+                    stopped=0
+                    die "a backup of $job is running ($state), retry when it is done"
+                    ;;
+                esac
+              done
+              for unit in "''${containers[@]}"; do
+                user_systemctl stop "$unit"
               done
 
               if [ "$do_files" = 1 ]; then
@@ -361,7 +423,7 @@ in
                 for path in "''${paths[@]}"; do
                   includes+=(--include "$path")
                 done
-                restic restore "$snapshot" --target / "''${includes[@]}"
+                restic restore "$snapshot_id" --target / "''${includes[@]}"
 
                 for i in "''${!parents[@]}"; do
                   if [ "$(stat -L -c '%u %g %a %Y' -- "''${parents[$i]}")" != "''${parent_meta[$i]}" ]; then
@@ -376,7 +438,7 @@ in
               if [ "$do_db" = 1 ]; then
                 case "$db_type" in
                   sqlite)
-                    ${lib.getExe (mkSqliteRestoreScript pkgs)} "$stage$dump" "$sqlite_path" "$safety" "$user:$group"
+                    ${sqliteRestore} "$stage$dump" "$sqlite_path" "$safety" "$user:$group"
                     ;;
                   postgresql)
                     pg_exec() {
@@ -410,7 +472,7 @@ in
                 user_systemctl start "''${resume[@]}"
               fi
               stopped=0
-              echo "restored $job from $snapshot"
+              echo "restored $job from snapshot ''${snapshot_id:0:8}"
               for unit in "''${resume[@]}"; do
                 echo "$unit: $(user_systemctl is-active "$unit" || true)"
               done

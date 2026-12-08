@@ -174,6 +174,23 @@
               message = "backup: job '${name}' has no encryptionKey set";
             }
             {
+              # The dump covers the database. A raw copy in the snapshot could be
+              # torn, and backup-restore puts the database back from the dump
+              # only, so a file restore over it would lose the old one.
+              assertion =
+                job.db == null
+                || job.db.type != "sqlite"
+                || job.db.dbPath == null
+                || !lib.any (
+                  p: job.db.dbPath == lib.removeSuffix "/" p || lib.hasPrefix "${lib.removeSuffix "/" p}/" job.db.dbPath
+                ) job.paths;
+              message = "backup: job '${name}' backs up its SQLite database ${toString job.db.dbPath} through paths, the dump already covers it: list the paths around the database instead";
+            }
+            {
+              assertion = lib.all (lib.hasPrefix "/") job.paths;
+              message = "backup: job '${name}' has a relative path in paths (${lib.concatStringsSep ", " job.paths}), use absolute paths";
+            }
+            {
               assertion = gatewaySocketDir == null || job.providers == [ "koofr" ];
               message = "backup: job '${name}' must use providers = [ \"koofr\" ] while the backup gateway is enabled (it only fronts Koofr)";
             }

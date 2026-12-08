@@ -27,6 +27,8 @@
 
   # Puts a dump made by mkSqliteDumpScript back in place of a live database. Used
   # by backup-restore and run by the homelab/backup-restore-sqlite check.
+  # With --check it only reads the dump, so backup-restore can refuse a bad one
+  # before it stops anything.
   #
   # The old database goes to <safety-dir> first. A WAL or SHM file next to it is
   # truncated, not removed: job-ops bind-mounts them as single files, so they
@@ -42,24 +44,42 @@
         pkgs.sqlite
       ];
       text = ''
-        if [ $# -lt 3 ] || [ $# -gt 4 ]; then
-          echo "usage: sqlite-restore <dump.db.gz> <database> <safety-dir> [owner[:group]]" >&2
+        usage() {
+          echo "usage: sqlite-restore --check <dump.db.gz>" >&2
+          echo "       sqlite-restore <dump.db.gz> <database> <safety-dir> [owner[:group]]" >&2
           exit 2
+        }
+
+        # check_dump <dump> <file>: unpacks the dump into <file> and checks that
+        # it is a healthy database.
+        check_dump() {
+          gzip -t "$1"
+          gzip -dc "$1" > "$2"
+          if [ "$(sqlite3 "$2" 'PRAGMA integrity_check;')" != ok ]; then
+            echo "sqlite-restore: $1 does not hold a healthy database" >&2
+            exit 1
+          fi
+        }
+
+        if [ "''${1:-}" = --check ]; then
+          [ $# -eq 2 ] || usage
+          tmp=$(mktemp)
+          trap 'rm -f "$tmp"' EXIT
+          check_dump "$2" "$tmp"
+          exit 0
+        fi
+
+        if [ $# -lt 3 ] || [ $# -gt 4 ]; then
+          usage
         fi
         dump=$1
         db=$2
         safety=$3
         owner=''${4:-}
 
-        gzip -t "$dump"
         tmp=$(mktemp "$db.restore.XXXXXX")
         trap 'rm -f "$tmp"' EXIT
-
-        gzip -dc "$dump" > "$tmp"
-        if [ "$(sqlite3 "$tmp" 'PRAGMA integrity_check;')" != ok ]; then
-          echo "sqlite-restore: $dump does not hold a healthy database" >&2
-          exit 1
-        fi
+        check_dump "$dump" "$tmp"
 
         mkdir -p "$safety"
         name=$(basename "$db")
