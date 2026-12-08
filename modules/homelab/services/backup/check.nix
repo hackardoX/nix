@@ -4,22 +4,36 @@ let
   hmUsers = host.home-manager.users;
   inherit (config.flake.lib.checks) mkCheck mkSystemdCheck;
   backrestUser = "backrest";
-  backupRepos = config.flake.meta.backup.repos;
+  inherit (config.flake.lib.backup)
+    jobsOf
+    mkPostgresRestoreScript
+    mkSqliteDumpScript
+    mkSqliteRestoreScript
+    restoreStopContainers
+    ;
 
   backupFailures =
-    lib.concatLists (
-      lib.mapAttrsToList (
-        user: h:
-        lib.concatLists (
-          lib.mapAttrsToList (
-            job: _:
-            lib.optional (
-              !lib.hasAttr job backupRepos
-            ) "home-manager.users.${user}.services.backup.jobs.${job} has no flake.meta.backup.repos.${job}"
-          ) (h.services.backup.jobs or { })
-        )
-      ) hmUsers
-    )
+    # --- backup-restore ------------------------------------------------------
+    # backup-restore stops the containers that use a job's data. They are found
+    # from the containers' mounts and Requires, so a job that matches none would
+    # be restored under a running service.
+    lib.concatMap (
+      j:
+      let
+        inherit (j.hm.services.podman) containers;
+        dbContainer =
+          let
+            db = j.job.db;
+          in
+          if db != null && db.container != null then db.container.name else null;
+      in
+      lib.optional (
+        restoreStopContainers j.hm j.name j.job == [ ]
+      ) "backup job ${j.name} (${j.user}): no podman container of ${j.user} mounts its data or Requires its database container, backup-restore would stop nothing"
+      ++ lib.optional (
+        dbContainer != null && !lib.hasAttr dbContainer containers
+      ) "backup job ${j.name} (${j.user}): its database container ${dbContainer} is not in services.podman.containers"
+    ) (jobsOf host)
     # --- append-only gateway -------------------------------------------------
     # The point of the gateway is that no service user holds the storage
     # credentials, and that each job's socket is reachable by its own group
@@ -51,13 +65,6 @@ let
           ) (h.services.backup.jobs or { })
         )
       ) hmUsers
-    )
-    ++ lib.concatLists (
-      lib.mapAttrsToList (
-        repo: r:
-        lib.optional (r.uri != "rest:http+unix://${host.services.backup-gateway.socketDir}/${repo}.sock:/")
-          "flake.meta.backup.repos.${repo}.uri is ${r.uri}, expected the ${host.services.backup-gateway.socketDir}/${repo}.sock gateway socket"
-      ) backupRepos
     )
     ++ map (g: "users.users.${backrestUser}.extraGroups: group '${g}' is not defined in users.groups") (
       lib.filter (g: !lib.elem g (lib.attrNames host.users.groups)) (
@@ -126,7 +133,7 @@ in
         # and the first one used to leave an empty dump.
         "homelab/backup-sqlite-dump" =
           let
-            script = config.flake.lib.backup.mkSqliteDumpScript pkgs "test" {
+            script = mkSqliteDumpScript pkgs "test" {
               dbPath = "app.db";
               backupDir = "dumps";
               filename = "test_dump.db.gz";
@@ -151,7 +158,102 @@ in
               touch $out
             '';
       }
+      // {
+        # Puts a dump back the way backup-restore does: over a live database with
+        # a WAL and a SHM file in the way, then with no database left, then with a
+        # dump that is not a database.
+        "homelab/backup-restore-sqlite" =
+          let
+            dump = mkSqliteDumpScript pkgs "test" {
+              dbPath = "app.db";
+              backupDir = "dumps";
+              filename = "test_dump.db.gz";
+              compressionLevel = 6;
+            };
+            restore = lib.getExe (mkSqliteRestoreScript pkgs);
+          in
+          pkgs.runCommand "homelab-backup-restore-sqlite" { nativeBuildInputs = [ pkgs.sqlite ]; } ''
+            set -euo pipefail
+            sqlite3 app.db 'create table t (x integer); insert into t values (42);'
+            ${dump}
+            # What happened after the dump, and the WAL and SHM a container would hold open.
+            sqlite3 app.db 'insert into t values (43);'
+            echo stale-wal > app.db-wal
+            echo stale-shm > app.db-shm
+
+            ${restore} dumps/test_dump.db.gz app.db safety
+            # Look at the files before opening a database: SQLite drops a WAL it
+            # does not recognise.
+            test -e app.db-wal
+            test ! -s app.db-wal
+            test -e app.db-shm
+            test ! -s app.db-shm
+            test "$(cat safety/app.db-wal)" = stale-wal
+            test "$(cat safety/app.db-shm)" = stale-shm
+            test "$(sqlite3 app.db 'select group_concat(x) from t')" = 42
+            test "$(sqlite3 safety/app.db 'select count(*) from t')" = 2
+
+            rm app.db app.db-wal app.db-shm
+            ${restore} dumps/test_dump.db.gz app.db safety-empty "$(id -un)"
+            test "$(sqlite3 app.db 'select x from t')" = 42
+
+            echo junk | gzip > bad.db.gz
+            if ${restore} bad.db.gz app.db safety-bad 2> /dev/null; then
+              echo "a dump that is not a database was restored" >&2
+              exit 1
+            fi
+            test "$(sqlite3 app.db 'select x from t')" = 42
+            test ! -e safety-bad
+            touch $out
+          '';
+
+        # Replays a pg_dumpall --clean dump into a cluster that already has the
+        # roles and databases, the way backup-restore does into a container.
+        "homelab/backup-restore-postgres" =
+          let
+            restore = lib.getExe (mkPostgresRestoreScript pkgs);
+          in
+          pkgs.runCommand "homelab-backup-restore-postgres" { nativeBuildInputs = [ pkgs.postgresql ]; } ''
+            set -euo pipefail
+            export PGHOST=$PWD/sock PGUSER=postgres
+            mkdir sock
+            initdb -D data --auth=trust --username=postgres > /dev/null
+            pg_ctl -D data -o "-k $PGHOST -c listen_addresses=" -w -l pg.log start > /dev/null
+            psql -d postgres -q -c 'create role app login' -c 'create database appdb owner app'
+            psql -d appdb -q -c 'create table t (x integer); insert into t values (42);'
+            pg_dumpall --clean | gzip > dump.sql.gz
+            psql -d appdb -q -c 'insert into t values (43);'
+
+            ${restore} dump.sql.gz psql -d postgres
+            test "$(psql -d appdb -Atc 'select count(*) from t')" = 1
+            test "$(psql -d appdb -Atc 'select x from t')" = 42
+
+            # An error that is not one of the expected ones is reported with exit 3.
+            echo 'select * from missing_table;' | gzip > bad.sql.gz
+            status=0
+            ${restore} bad.sql.gz psql -d postgres 2> bad.err || status=$?
+            test "$status" = 3
+            grep -q missing_table bad.err
+
+            pg_ctl -D data -m fast stop > /dev/null
+            touch $out
+          '';
+      }
       // lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "aarch64-linux") {
+        # Builds backup-run and backup-restore, which runs shellcheck on them.
+        "homelab/backup-commands" =
+          pkgs.runCommand "homelab-backup-commands"
+            {
+              commands = lib.filter (p: lib.elem (lib.getName p) [
+                "backup-run"
+                "backup-restore"
+              ]) host.environment.systemPackages;
+            }
+            ''
+              test "$(echo $commands | wc -w)" = 2
+              touch $out
+            '';
+
         "homelab/validate-systemd-backrest" = mkSystemdCheck host pkgs "homelab/validate-systemd-backrest" [
           "backrest.service"
         ];
