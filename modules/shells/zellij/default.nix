@@ -53,15 +53,7 @@
         }
         {
           key = "Alt s";
-          run = ''
-            Run "workmux" "dashboard" {
-                        floating true
-                        close_on_exit true
-                        x "5%"
-                        y "5%"
-                        width "90%"
-                        height "90%"
-                      }'';
+          run = floating "workmux dashboard";
           when = hasPackage "workmux";
         }
       ];
