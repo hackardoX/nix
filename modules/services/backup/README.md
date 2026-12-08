@@ -132,7 +132,8 @@ backup-run <job|all>
 Starts the job's scheduled backup unit as its user and waits for it. It is the
 same unit the timer starts, so the dump, the ntfy alerts and the sandbox are the
 same, and a manual run sends the same notifications. It prints the journal of the
-run and exits non-zero when the unit failed.
+run and exits non-zero when the unit failed. It does not start while a
+`backup-restore` of the same job is running (both take a lock in `/run/lock`).
 
 ```sh
 backup-restore <job> list
@@ -142,38 +143,54 @@ backup-restore <job> restore [snapshot] [--only files|db] [--dry-run] [--yes]
 
 - `list` shows the snapshots.
 - `extract` restores a snapshot into `<dir>` and touches nothing else. This is
-  the way to look at a backup. Do not extract a large job such as Immich's photos.
+  the way to look at a backup. A directory it creates is private (`0700`); an
+  existing one keeps its mode. Do not extract a large job such as Immich's photos.
 - `restore` puts the job's data back. `snapshot` is an ID or `latest`. It prints
   what it will stop and overwrite, and asks first (`--yes` skips it, `--dry-run`
   stops there).
 
 `restore` does this, in order:
 
-1. Takes the dump out of the snapshot and checks it. Nothing is stopped yet, so a
-   snapshot without a usable dump is refused here.
-2. Refuses to go on while the job's backup is running.
-3. Stops the job's timer and the containers that use its data. These are the
-   podman containers of the job's user that mount a host path overlapping the
-   job's `paths` (or its SQLite file), or `Require` its database container. The
-   database container keeps running. The `homelab/backup` check fails for a job
-   that matches none.
-4. Restores `paths` in place. Files that are not in the snapshot stay, and the
+1. Resolves the snapshot to one ID, used for everything below, so a backup that
+   finishes meanwhile cannot give the database of one snapshot and the files of
+   another. Takes the dump out of it and checks it: a SQLite dump must be a
+   healthy database. Nothing is stopped yet, so a snapshot without a usable dump
+   is refused here.
+2. Takes the job's lock (`/run/lock/backup-<job>.lock`), which `backup-run` also
+   takes, and holds it until the end.
+3. Notes which of the units below are running, then stops the job's timer and
+   refuses to go on if its backup is running or starting. The timer is given back
+   in that case. Stopping the timer first means a backup cannot start between
+   the look and the stop.
+4. Stops the containers that use the job's data. These are the podman containers
+   of the job's user that mount a host path overlapping the job's `paths` (or
+   its SQLite file), or `Require` its database container. The database container
+   keeps running. The `homelab/backup` check fails for a job that matches none.
+5. Restores `paths` in place. Files that are not in the snapshot stay, and the
    parent directories keep their owner, mode and mtime (restic would reset them
-   to the snapshot's).
-5. Replaces the database.
+   to the snapshot's). A job cannot list its own SQLite database in `paths`
+   (an assertion refuses it): the dump covers it, and only the next step
+   replaces the live file, keeping the old one.
+6. Replaces the database.
    - SQLite: the old file, and its WAL and SHM, go to
      `/var/lib/backups/<job>/pre-restore-<time>/`. The WAL and SHM are then
      truncated, not removed, because job-ops bind-mounts them as single files.
    - PostgreSQL: the current state is dumped to the same directory first, then
      the dump is replayed with `psql` in the database container. A dump made by
-     `pg_dumpall --clean` recreates the databases it holds and leaves others
-     alone, and always causes a few errors (for example for dropping the role it
-     runs as). Those are not shown. Any other error is listed and ends the run
-     with the services still stopped.
-6. Starts again what was running before.
+     `pg_dumpall --clean --if-exists` recreates the databases it holds and
+     leaves others alone, and always causes a few errors (for example for
+     dropping the role it runs as). Those are not shown, nor are the errors for
+     dropping a role or database that is not there, which the older dumps (made
+     without `--if-exists`) give in a fresh cluster. Any other error is listed
+     and ends the run with the services still stopped.
+7. Starts again what was running before.
 
 If a step fails after the services were stopped, they stay stopped and the
 command prints how to start them.
+
+The lock covers `backup-run` and `backup-restore`. A backup unit that someone
+starts by hand with `systemctl` is not blocked, so do not start one during a
+restore.
 
 Restoring needs only read access, so it works through the append-only gateway.
 Rehearse a job with `list`, `extract` and `--dry-run` before relying on

@@ -161,7 +161,8 @@ in
       // {
         # Puts a dump back the way backup-restore does: over a live database with
         # a WAL and a SHM file in the way, then with no database left, then with a
-        # dump that is not a database.
+        # dump that is not a database. --check, which backup-restore runs before it
+        # stops anything, accepts the good dump and refuses the others.
         "homelab/backup-restore-sqlite" =
           let
             dump = mkSqliteDumpScript pkgs "test" {
@@ -204,11 +205,22 @@ in
             fi
             test "$(sqlite3 app.db 'select x from t')" = 42
             test ! -e safety-bad
+
+            ${restore} --check dumps/test_dump.db.gz
+            echo not-gzip > raw.gz
+            for bad in bad.db.gz raw.gz; do
+              if ${restore} --check "$bad" 2> /dev/null; then
+                echo "--check accepted $bad" >&2
+                exit 1
+              fi
+            done
             touch $out
           '';
 
         # Replays a pg_dumpall --clean dump into a cluster that already has the
-        # roles and databases, the way backup-restore does into a container.
+        # roles and databases, the way backup-restore does into a container, and
+        # into one that lacks them. The dumps made before --if-exists was added
+        # fail to drop what is not there, which is not a reason to stop.
         "homelab/backup-restore-postgres" =
           let
             restore = lib.getExe (mkPostgresRestoreScript pkgs);
@@ -222,11 +234,18 @@ in
             psql -d postgres -q -c 'create role app login' -c 'create database appdb owner app'
             psql -d appdb -q -c 'create table t (x integer); insert into t values (42);'
             pg_dumpall --clean | gzip > dump.sql.gz
+            pg_dumpall --clean --if-exists | gzip > dump-if-exists.sql.gz
             psql -d appdb -q -c 'insert into t values (43);'
 
             ${restore} dump.sql.gz psql -d postgres
             test "$(psql -d appdb -Atc 'select count(*) from t')" = 1
             test "$(psql -d appdb -Atc 'select x from t')" = 42
+
+            for dump in dump.sql.gz dump-if-exists.sql.gz; do
+              psql -d postgres -q -c 'drop database appdb' -c 'drop role app'
+              ${restore} "$dump" psql -d postgres
+              test "$(psql -d appdb -Atc 'select x from t')" = 42
+            done
 
             # An error that is not one of the expected ones is reported with exit 3.
             echo 'select * from missing_table;' | gzip > bad.sql.gz
