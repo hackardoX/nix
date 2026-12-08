@@ -53,6 +53,26 @@
       rcloneRemotes = hmArgs.config.programs.rclone.remotes or { };
       dbOptions = config.flake.lib.types.backup.db;
 
+      # The segments of a path with "." and ".." resolved, so that paths are
+      # compared by where they point. Lexical: symlinks are not followed.
+      pathSegments =
+        path:
+        lib.foldl' (
+          acc: seg:
+          if seg == "" || seg == "." then
+            acc
+          else if seg == ".." then
+            lib.optionals (acc != [ ]) (lib.init acc)
+          else
+            acc ++ [ seg ]
+        ) [ ] (lib.splitString "/" path);
+      isWithin =
+        outer: inner:
+        let
+          outerSegments = pathSegments outer;
+        in
+        lib.take (lib.length outerSegments) (pathSegments inner) == outerSegments;
+
       inherit (config.flake.lib.backup) retentionPresets;
 
       scheduleMap = {
@@ -181,9 +201,7 @@
                 job.db == null
                 || job.db.type != "sqlite"
                 || job.db.dbPath == null
-                || !lib.any (
-                  p: job.db.dbPath == lib.removeSuffix "/" p || lib.hasPrefix "${lib.removeSuffix "/" p}/" job.db.dbPath
-                ) job.paths;
+                || !lib.any (p: isWithin p job.db.dbPath) job.paths;
               message = "backup: job '${name}' backs up its SQLite database ${toString job.db.dbPath} through paths, the dump already covers it: list the paths around the database instead";
             }
             {
