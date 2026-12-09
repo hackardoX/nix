@@ -120,9 +120,10 @@
             # files and links, e.g. Bazel's execroot symlink forest links the workspace's .claude and
             # .git. Nothing in a cache is run unsandboxed.
             # The second is for cargo-bazel's splice step (rules_rust crate universe): it links every
-            # top-level workspace entry into a Rust `.tmpXXXXXX` dir under $TMPDIR. Only the denied
-            # names are re-allowed, and only directly in such a dir (not .git: the splicer skips it). A
-            # write through a link there still resolves to the denied real path.
+            # top-level workspace entry into a Rust `.tmpXXXXXX` dir under $TMPDIR, and its `cargo tree`
+            # step links those entries again into that dir's `explicit_proc_macro_deps` subdir. Only the
+            # denied names are re-allowed, and only directly in such a dir or that subdir (not .git: the
+            # splicer skips it). A write through a link there still resolves to the denied real path.
             # The last rule denies the contents of real .git dirs in the cache again: a checkout there
             # would otherwise let the session rewrite its .git/config, which runs when you use git in
             # it. The link's own entry (Bazel's .git) stays writable, and a write through the link
@@ -141,7 +142,7 @@
               ''(deny file-write* (regex #"/${anyCase "opencode\\.json"}(${anyCase "c"})?$"))''
               ''(deny file-write* (regex #"/${anyCase "\\.opencode"}(/.*)?$"))''
               ''(allow file-write* (subpath "${hmArgs.config.xdg.cacheHome}"))''
-              ''(allow file-write* (regex #"^/(private/)?var/folders/[^/]+/[^/]+/T/[.]tmp[A-Za-z0-9]+/(${anyCase "\\.claude"}|${anyCase "\\.mcp\\.json"}|${anyCase "\\.workmux\\.y"}(${anyCase "a"})?${anyCase "ml"}|${anyCase "opencode\\.json"}(${anyCase "c"})?|${anyCase "\\.opencode"})$"))''
+              ''(allow file-write* (regex #"^/(private/)?var/folders/[^/]+/[^/]+/T/[.]tmp[A-Za-z0-9]+/(explicit_proc_macro_deps/)?(${anyCase "\\.claude"}|${anyCase "\\.mcp\\.json"}|${anyCase "\\.workmux\\.y"}(${anyCase "a"})?${anyCase "ml"}|${anyCase "opencode\\.json"}(${anyCase "c"})?|${anyCase "\\.opencode"})$"))''
               ''(deny file-write* (regex #"^${lib.escapeRegex hmArgs.config.xdg.cacheHome}/(.+/)?${anyCase "\\.git"}/.+"))''
             ];
           }
