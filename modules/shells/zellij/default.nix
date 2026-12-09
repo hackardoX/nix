@@ -53,7 +53,10 @@
         }
         {
           key = "Alt s";
-          run = floating "workmux dashboard";
+          run = ''
+            Run "zellij-summon" "workmux-dashboard" "workmux" "dashboard" {
+              background true
+            }'';
           when = hasPackage "workmux";
         }
       ];
