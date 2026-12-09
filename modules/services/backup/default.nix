@@ -1,25 +1,5 @@
 { lib, config, ... }:
 {
-  # Shared with the append-only gateway, which does the pruning the backup
-  # jobs cannot do (see backup-gateway).
-  flake.lib.backup.retentionPresets = {
-    short = [
-      "--keep-daily 7"
-      "--keep-weekly 4"
-    ];
-    standard = [
-      "--keep-daily 7"
-      "--keep-weekly 4"
-      "--keep-monthly 3"
-    ];
-    extended = [
-      "--keep-daily 7"
-      "--keep-weekly 4"
-      "--keep-monthly 6"
-      "--keep-yearly 3"
-    ];
-  };
-
   flake.modules.nixos.backup =
     { config, ... }:
     let
@@ -72,6 +52,26 @@
       gatewaySocketDir = (hmArgs.osConfig or { }).services.backup-gateway.socketDir or null;
       rcloneRemotes = hmArgs.config.programs.rclone.remotes or { };
       dbOptions = config.flake.lib.types.backup.db;
+
+      # The segments of a path with "." and ".." resolved, so that paths are
+      # compared by where they point. Lexical: symlinks are not followed.
+      pathSegments =
+        path:
+        lib.foldl' (
+          acc: seg:
+          if seg == "" || seg == "." then
+            acc
+          else if seg == ".." then
+            lib.optionals (acc != [ ]) (lib.init acc)
+          else
+            acc ++ [ seg ]
+        ) [ ] (lib.splitString "/" path);
+      isWithin =
+        outer: inner:
+        let
+          outerSegments = pathSegments outer;
+        in
+        lib.take (lib.length outerSegments) (pathSegments inner) == outerSegments;
 
       inherit (config.flake.lib.backup) retentionPresets;
 
@@ -192,6 +192,21 @@
             {
               assertion = job.encryptionKey != null;
               message = "backup: job '${name}' has no encryptionKey set";
+            }
+            {
+              # The dump covers the database. A raw copy in the snapshot could be
+              # torn, and backup-restore puts the database back from the dump
+              # only, so a file restore over it would lose the old one.
+              assertion =
+                job.db == null
+                || job.db.type != "sqlite"
+                || job.db.dbPath == null
+                || !lib.any (p: isWithin p job.db.dbPath) job.paths;
+              message = "backup: job '${name}' backs up its SQLite database ${toString job.db.dbPath} through paths, the dump already covers it: list the paths around the database instead";
+            }
+            {
+              assertion = lib.all (lib.hasPrefix "/") job.paths;
+              message = "backup: job '${name}' has a relative path in paths (${lib.concatStringsSep ", " job.paths}), use absolute paths";
             }
             {
               assertion = gatewaySocketDir == null || job.providers == [ "koofr" ];

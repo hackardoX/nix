@@ -4,7 +4,7 @@ let
   hmUsers = host.home-manager.users;
   inherit (config.flake.lib.checks) mkCheck;
   backrestUser = "backrest";
-  backupRepos = config.flake.meta.backup.repos;
+  inherit (config.flake.lib.backup) jobsOf;
 
   # --- sops-keys (checked by a runCommand, see below) ---------------------
 
@@ -130,11 +130,11 @@ let
         ]
       ) hmUsers
     )
-    ++ lib.mapAttrsToList (repo: r: {
+    ++ map (j: {
       user = backrestUser;
-      what = "backup repo ${repo} passwordFile";
-      path = r.passwordFile;
-    }) backupRepos;
+      what = "backup repo ${j.name} passwordFile";
+      path = j.job.encryptionKey;
+    }) (jobsOf host);
 
   # Mode "0640" -> [ 0 6 4 0 ]. The owner, group and other read bits are the
   # digits >= 4.
