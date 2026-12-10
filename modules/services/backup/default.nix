@@ -50,6 +50,11 @@
       # reached through its append-only sockets and this user holds no storage
       # credentials; pruning is done by the gateway's own job.
       gatewaySocketDir = (hmArgs.osConfig or { }).services.backup-gateway.socketDir or null;
+      # Backrest attributes a snapshot to a plan and an instance by the tags
+      # plan:<id> and created-by:<instance>. Without them the snapshot shows up
+      # as _unassociated_. The instance must equal the one in Backrest's config
+      # (modules/homelab/services/backup).
+      instanceId = (hmArgs.osConfig or { }).networking.hostName or "host";
       rcloneRemotes = hmArgs.config.programs.rclone.remotes or { };
       dbOptions = config.flake.lib.types.backup.db;
 
@@ -106,6 +111,12 @@
           passwordFile = jobCfg.encryptionKey;
           paths = if hasDb then jobCfg.paths ++ [ dumpPath ] else jobCfg.paths;
           initialize = true;
+          extraBackupArgs = [
+            "--tag"
+            "plan:${jobName}"
+            "--tag"
+            "created-by:${instanceId}"
+          ];
           runCheck = true;
           # --read-data would download the whole repository on every run. A
           # random subset of 2G bounds that. Restic does not promise that random
