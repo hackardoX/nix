@@ -166,9 +166,7 @@
           name: a:
           pkgs.writeShellScript "nono-${name}" ''
             export WM_TOPLEVEL=$(${lib.getExe toplevelDir})
-            # Git hooks (husky) get this PATH from the git broker, and the git edge can only exec
-            # from /nix/store, so /usr/bin tools (dirname, sed, grep) are not found there. A
-            # launcher without a devenv PATH (the launchd service) has no coreutils. Appended, so
+            # A launcher without a devenv PATH (the launchd service) has no coreutils. Appended, so
             # project and system tools still win.
             export PATH="$PATH:${
               lib.makeBinPath [
