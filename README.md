@@ -67,6 +67,8 @@ Subsequent updates via deploy-rs:
 deploy homelab   # alias for HomeLab; extra deploy-rs flags are passed through, e.g. deploy homelab --dry-activate
 ```
 
+The wrapper passes `--skip-checks` (deploy-rs would otherwise run `nix flake check` on the whole flake); the flake checks run in CI.
+
 The SSH agent must hold the deploy key (`ssh-add ~/.ssh/deploy`), since sudo on the target authenticates through agent forwarding.
 
 ## Features
