@@ -22,6 +22,10 @@ This creates, as systemd **user** units of the user that declares the job (so
 - Repository: `koofr:backup/immich` (reached through the gateway socket, see
   [below](#append-only-gateway-backup-gateway))
 - Integrity check: runs after each backup
+- Snapshot tags `plan:immich` and `created-by:<hostname>`: Backrest groups
+  snapshots under the plan and instance these name. A snapshot without them
+  shows up as `_unassociated_`. Snapshots made before the tags existed stay
+  there until retention removes them.
 
 List a user's timers with `sudo systemctl --user --machine=immich@.host list-timers`.
 The timer starts up to 15 minutes after the schedule, so the jobs do not all

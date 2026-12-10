@@ -52,7 +52,7 @@ in
         builtins.toJSON {
           modno = 1;
           version = 6;
-          instance = "HomeLab";
+          instance = nixosArgs.config.networking.hostName;
           repos = backrestRepos;
           auth = {
             disabled = true;
