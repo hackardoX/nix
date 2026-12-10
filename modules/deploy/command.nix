@@ -47,7 +47,9 @@
               ;;
           esac
 
-          exec ${lib.getExe deployRs} "${hmArgs.config.programs.nh.flake}#$node" "$@"
+          # deploy-rs would run `nix flake check` on the whole flake (it cannot scope checks to one
+          # node); the Checks and Build workflows already cover that in CI.
+          exec ${lib.getExe deployRs} "${hmArgs.config.programs.nh.flake}#$node" --skip-checks "$@"
         '';
       };
     in

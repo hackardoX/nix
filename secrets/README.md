@@ -73,8 +73,11 @@ secrets/
 │   │   └── secrets.yaml       # Andrea Mac secrets
 │   └── Proton-MacBook-Pro/
 │       └── secrets.yaml       # Proton Mac secrets
+├── shared/
+│   ├── secrets.yaml           # Secrets needed by several hosts
+│   └── ssh.yaml               # All SSH public keys
 └── users/
-    ├── deploy.yaml            # Deploy user SSH login + sudo public keys
+    ├── deploy.yaml            # Deploy user sudo public key (login key: shared/ssh.yaml)
     ├── hal.yaml               # Hal user password hash
     └── hetzner.yaml           # Hetzner user password hash
 ```
