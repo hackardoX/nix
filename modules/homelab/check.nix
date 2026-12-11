@@ -11,8 +11,9 @@ let
     homepage = "config is mounted from the Nix store";
     # State lives in /var/lib/data/beszel, a persistent mount.
     beszel = "state lives in /var/lib/data/beszel (persistent mount)";
-    # Open question: /var/lib/backrest (operation log) is not persisted.
-    backrest = "open question: /var/lib/backrest is not persisted";
+    # The databases live in /var/lib/data/backrest (persistent mount) and the
+    # config dir is persisted; the rest of the home is a restore target.
+    backrest = "state lives in /var/lib/data/backrest (persistent mount), config dir is persisted";
   };
 
   # --- persistence -------------------------------------------------------

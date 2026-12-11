@@ -12,8 +12,9 @@ The dashboard is automatically configured when the homelab module is imported. I
   `services.backup.jobs`, so a new job shows up without any change here
 - View backup history and metadata
 - Restore single files into `/var/lib/backrest/` only: the unit cannot write
-  anywhere else. To put a whole service back (stop it, restore files and the
-  database, start it) use `backup-restore`, see the backup module
+  anywhere else (besides its own state, see Notes). To put a whole service back
+  (stop it, restore files and the database, start it) use `backup-restore`, see
+  the backup module
 - Auth: disabled by default (adjust in config if needed)
 
 ## Dependencies
@@ -27,3 +28,12 @@ The dashboard is automatically configured when the homelab module is imported. I
 ## Notes
 
 The Backrest service listens on localhost and is proxied through Caddy with auth protection.
+
+State:
+
+- Databases and logs: `/var/lib/data/backrest` (`BACKREST_DATA`, persistent mount).
+- Config: `/var/lib/backrest/config` (persisted). It is regenerated on every
+  start, but the guid Backrest records for a repository it has initialised is
+  kept. With it Backrest skips probing the repository at startup, which times
+  out (60 s per repository) when a gateway is slow. A new job, or a job whose
+  socket path changes, is probed again on the next start.
