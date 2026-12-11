@@ -15,7 +15,8 @@
         neededForUsers = true;
       };
       sops.secrets."hal/authorized_key" = {
-        sopsFile = "${inputs.self}/secrets/users/hal.yaml";
+        sopsFile = "${inputs.self}/secrets/shared/ssh.yaml";
+        key = "ssh/hal.pub";
         owner = config.flake.meta.users.hal.name;
         group = config.flake.meta.users.hal.name;
       };

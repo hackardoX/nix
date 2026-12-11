@@ -53,9 +53,12 @@ in
                   default = true;
                 };
                 identityFile = lib.mkOption {
-                  type = lib.types.nullOr lib.types.str;
-                  description = "The identity file to use.";
-                  example = "/path/to/identity/file";
+                  type = lib.types.nullOr (lib.types.either lib.types.str (lib.types.listOf lib.types.str));
+                  description = "The identity file(s) to use. ssh offers them in order.";
+                  example = [
+                    "/path/to/identity/file"
+                    "/path/to/other/identity/file"
+                  ];
                   default = null;
                 };
                 port = lib.mkOption {

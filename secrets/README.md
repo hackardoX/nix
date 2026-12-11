@@ -63,6 +63,7 @@ sops --encrypt --in-place secrets/hosts/HomeLab/secrets.yaml
 ```
 secrets/
 ├── homelab/
+│   ├── authelia-users.yaml    # Authelia user accounts, shared by both NixOS hosts
 │   └── services.yaml          # Shared secrets for both NixOS hosts
 ├── hosts/
 │   ├── HomeLab/
@@ -72,11 +73,17 @@ secrets/
 │   ├── Andrea-MacBook-Air/
 │   │   └── secrets.yaml       # Andrea Mac secrets
 │   └── Proton-MacBook-Pro/
-│       └── secrets.yaml       # Proton Mac secrets
+│       └── secrets.yaml       # Proton Mac secrets (none yet, not encrypted)
+├── shared/
+│   ├── secrets.yaml           # Secrets needed by several hosts
+│   └── ssh.yaml               # All SSH public keys
 └── users/
-    ├── deploy.yaml            # Deploy user SSH login + sudo public keys
-    ├── hal.yaml               # Hal user password hash
-    └── hetzner.yaml           # Hetzner user password hash
+    ├── aaccardo.yaml          # aaccardo (Proton Mac): git signing, GitHub, GitLab, AI tokens, atuin key
+    ├── deploy.yaml            # Deploy user sudo public key (login key: shared/ssh.yaml)
+    ├── hackardo.yaml          # hackardo (Andrea Mac): git signing, GitHub, GitLab, AI tokens, atuin key
+    ├── hal.yaml               # Hal user password hash, sudo public key, GitHub identity
+    ├── hetzner.yaml           # Hetzner user password hash and login public key
+    └── root.yaml              # Root user password hash
 ```
 
 ## Accessing Secrets in NixOS Modules

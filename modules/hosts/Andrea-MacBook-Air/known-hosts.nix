@@ -12,7 +12,10 @@ in
           "homelab" = {
             hostname = "${config.flake.meta.hosts.HomeLab.hostName}.local";
             user = config.flake.meta.users.hal.name;
-            identityFile = hmArgs.osConfig.sops.secrets."ssh/homelab.pub".path;
+            identityFile = [
+              hmArgs.osConfig.sops.secrets."ssh/hal.pub".path
+              hmArgs.osConfig.sops.secrets."ssh/deploy.pub".path
+            ];
             port = 22;
             forwardAgent = true;
           };
@@ -27,7 +30,10 @@ in
           ${sshHost} = {
             hostname = sshHost;
             user = config.flake.meta.users.hal.name;
-            identityFile = hmArgs.osConfig.sops.secrets."ssh/homelab.pub".path;
+            identityFile = [
+              hmArgs.osConfig.sops.secrets."ssh/hal.pub".path
+              hmArgs.osConfig.sops.secrets."ssh/deploy.pub".path
+            ];
             proxyCommand = "${pkgs.cloudflared}/bin/cloudflared access ssh --hostname %h";
             forwardAgent = true;
           };

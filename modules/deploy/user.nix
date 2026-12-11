@@ -7,7 +7,8 @@
 
   flake.modules.nixos.deploy = {
     sops.secrets."deploy/authorized_key" = {
-      sopsFile = "${inputs.self}/secrets/users/deploy.yaml";
+      sopsFile = "${inputs.self}/secrets/shared/ssh.yaml";
+      key = "ssh/deploy.pub";
     };
     sops.secrets."deploy/sudo_authorized_key" = {
       sopsFile = "${inputs.self}/secrets/users/deploy.yaml";

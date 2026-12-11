@@ -12,4 +12,4 @@ jobs:
         with:
           extra-conf: |-
             extra-experimental-features = pipe-operators
-      - run: nix fmt .
+      - run: nix fmt -- --ci
