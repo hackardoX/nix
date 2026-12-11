@@ -1,6 +1,6 @@
 { config, ... }:
 let
-  inherit (config.flake.lib.backup) retentionPresets;
+  inherit (config.flake.lib.backup) retentionPresets jobsOf;
   koofrEmail = config.flake.meta.users.hackardo.email;
 in
 {
@@ -33,15 +33,7 @@ in
       koofrPassword = config.sops.secrets."rclone/koofr/password".path;
 
       # Every restic job of every home-manager user.
-      jobs = lib.concatLists (
-        lib.mapAttrsToList (
-          user: userCfg:
-          lib.mapAttrsToList (name: job: {
-            inherit name user job;
-            group = config.users.users.${user}.group;
-          }) (userCfg.services.backup.jobs or { })
-        ) (config.home-manager.users or { })
-      );
+      jobs = jobsOf config;
 
       remote =
         job: "koofr:backup/${if job.job.destination != null then job.job.destination else job.name}";
