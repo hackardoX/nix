@@ -14,6 +14,30 @@
                 --replace-fail "HANDSHAKE_TIMEOUT_SECS: u64 = 5;" "HANDSHAKE_TIMEOUT_SECS: u64 = 120;"
             '';
           });
+
+      # The shared OpenCode service is started by launchd, so its tool shells carry no ZELLIJ*
+      # variables and workmux would fall back to tmux (not installed). Adopt the live zellij session
+      # when exactly one runs; with none or several, leave the environment alone.
+      workmuxEntry = pkgs.writeShellScript "workmux-zellij-session" ''
+        if [ -z "''${ZELLIJ_SESSION_NAME-}" ]; then
+          # No process substitution, here-string or heredoc: the broker's sandbox denies /dev/fd.
+          sessions=$(zellij list-sessions --no-formatting 2>/dev/null)
+          live=$(
+            IFS=$'\n'
+            set -f
+            for line in $sessions; do
+              case $line in *EXITED*) ;; *) echo "''${line%% *}" ;; esac
+            done
+          )
+          case $live in
+            "" | *$'\n'*)
+              echo "workmux-zellij-session: ZELLIJ_SESSION_NAME is unset and zellij lists live sessions: [''${live//$'\n'/, }] (need exactly one)" >&2
+              ;;
+            *) export ZELLIJ_SESSION_NAME=$live ;;
+          esac
+        fi
+        exec ${lib.getExe workmux} "$@"
+      '';
     in
     {
       home.packages = [
@@ -28,7 +52,7 @@
 
       # Run by the sandboxed session through the command broker.
       programs.nono.commandPolicies.commands.workmux = {
-        executable = lib.getExe workmux;
+        executable = workmuxEntry;
         can_use = [ "git" ];
         from.session = {
           sandbox = {

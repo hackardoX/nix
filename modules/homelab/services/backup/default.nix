@@ -1,5 +1,7 @@
 { config, lib, ... }:
 let
+  inherit (config.flake.lib.backup) jobsOf;
+
   backrestUid = 920;
   backrestGid = 920;
   backrestUser = "backrest";
@@ -10,16 +12,6 @@ let
 
   hosts = config.flake.meta.reverse-proxy.hosts;
   backrestPort = config.flake.meta.reverse-proxy.ports.backup;
-
-  gatewaySocketDir = "/run/backup-gateway";
-  gatewayUri = name: "rest:http+unix://${gatewaySocketDir}/${name}.sock:/";
-
-  backrestRepos = lib.mapAttrsToList (name: repo: {
-    id = name;
-    inherit (repo) uri;
-    env = [ "RESTIC_PASSWORD_FILE=${repo.passwordFile}" ];
-    auto_initialize = true;
-  }) config.flake.meta.backup.repos;
 in
 {
   flake.meta.homepage.services.backup = {
@@ -41,51 +33,26 @@ in
   };
 
   # Backrest reads the repositories through the append-only gateway sockets
-  # (services.backup-gateway.socketDir), not with the storage credentials. The
-  # homelab/backup check keeps this in step with the NixOS option.
-  flake.meta.backup.repos = {
-    beszel = {
-      uri = gatewayUri "beszel";
-      passwordFile = "/run/secrets/beszel/backup_encryption_key";
-    };
-    immich = {
-      uri = gatewayUri "immich";
-      passwordFile = "/run/secrets/immich/backup_encryption_key";
-    };
-    job-ops = {
-      uri = gatewayUri "job-ops";
-      passwordFile = "/run/secrets/job-ops/backup_encryption_key";
-    };
-    sure-finance = {
-      uri = gatewayUri "sure-finance";
-      passwordFile = "/run/secrets/sure-finance/backup_encryption_key";
-    };
-    dawarich = {
-      uri = gatewayUri "dawarich";
-      passwordFile = "/run/secrets/dawarich/backup_encryption_key";
-    };
-    reactive-resume = {
-      uri = gatewayUri "reactive-resume";
-      passwordFile = "/run/secrets/reactive-resume/backup_encryption_key";
-    };
-    tandoor = {
-      uri = gatewayUri "tandoor";
-      passwordFile = "/run/secrets/tandoor/backup_encryption_key";
-    };
-    grafana = {
-      uri = gatewayUri "grafana";
-      passwordFile = "/run/secrets/monitoring/backup_encryption_key";
-    };
-  };
-
+  # (services.backup-gateway.socketDir), not with the storage credentials. It
+  # gets one repository, and the group that reaches its socket, for every backup
+  # job, so a new job needs no entry here.
   flake.modules.nixos.homelab-backup =
-    { pkgs, ... }:
+    nixosArgs@{ pkgs, ... }:
     let
+      jobs = jobsOf nixosArgs.config;
+
+      backrestRepos = map (j: {
+        id = j.name;
+        uri = "rest:http+unix://${nixosArgs.config.services.backup-gateway.socketDir}/${j.name}.sock:/";
+        env = [ "RESTIC_PASSWORD_FILE=${j.job.encryptionKey}" ];
+        auto_initialize = true;
+      }) jobs;
+
       backrestConfig = pkgs.writeText "backrest-config.json" (
         builtins.toJSON {
           modno = 1;
           version = 6;
-          instance = "HomeLab";
+          instance = nixosArgs.config.networking.hostName;
           repos = backrestRepos;
           auth = {
             disabled = true;
@@ -98,17 +65,7 @@ in
         uid = backrestUid;
         isSystemUser = true;
         group = backrestGroup;
-        extraGroups = [
-          "homelab-users"
-          "beszel"
-          "immich"
-          "job-ops"
-          "sure-finance"
-          "dawarich"
-          "reactive-resume"
-          "tandoor"
-          "monitoring"
-        ];
+        extraGroups = [ "homelab-users" ] ++ lib.unique (map (j: j.group) jobs);
         home = backrestDataDir;
         createHome = true;
         autoSubUidGidRange = true;

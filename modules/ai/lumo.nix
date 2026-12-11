@@ -1,7 +1,7 @@
 {
   config = {
     flake.meta.aiProviders.lumo = {
-      endpoint = "https://lumo.proton.me/api/ai/v1";
+      endpoint = "https://lumo.proton.me/api/v1";
       apiKeyEnv = "LUMO_API_KEY";
       models = {
         lumo-max = {

@@ -20,6 +20,7 @@
 
       # Dependencies on these modules
       backup
+      backup-commands
       backup-gateway
       rclone
     ];

@@ -8,9 +8,6 @@
       # Must stay outside the session's grants, or the agent could rewrite what is signed.
       gitTmp = "${hmArgs.config.xdg.stateHome}/opencode-git/tmp";
 
-      # Where workmux creates worktrees, as a Seatbelt regex fragment.
-      worktreesRegex = lib.escapeRegex "${hmArgs.config.xdg.stateHome}/workmux/worktrees";
-
       gitReal = lib.getExe hmArgs.config.programs.git.package;
 
       sshReal = lib.getExe' pkgs.openssh "ssh";
@@ -48,11 +45,6 @@
             GIT_CONFIG_VALUE_0 = signerName;
             GIT_CONFIG_KEY_1 = "maintenance.auto";
             GIT_CONFIG_VALUE_1 = "false";
-            # Husky hooks run pnpm in here, with no network and no pnpm cache. When the repo's
-            # `packageManager` differs from the pnpm on PATH, pnpm would download and verify the
-            # pinned one and fail closed (ERR_PNPM_PNPM_ENGINE_IDENTITY_UNVERIFIABLE). Hooks run
-            # with the pnpm on PATH instead.
-            PNPM_CONFIG_PM_ON_FAIL = "ignore";
           };
         };
       };
@@ -144,11 +136,6 @@
         }
       ];
 
-      # Git called by a hook inside the session edge. lint-staged runs every git call as
-      # `git -c submodule.recurse=false ...`, so `-c` is the one session deny dropped here.
-      gitNestedDenies = lib.filter (d: (d.argv.contains or [ ]) != [ "-c" ]) gitSessionDenies;
-
-      # Shared by the session edge and the nested git edge (hooks).
       sessionGitSandbox = gitSandboxBase // {
         fs_write = [
           "$WORKDIR"
@@ -163,24 +150,6 @@
         # submodules). Not bare repos or snapshot repos.
         unsafe_macos_seatbelt_rules = [
           ''(allow process-exec* (subpath "/nix/store"))''
-          # Husky hooks (core.hooksPath = .husky/_): git execs them from the worktree, and
-          # they are `#!/usr/bin/env sh` scripts. Accepted: the session can write .husky/*,
-          # so this runs session-controlled code inside the git sandbox (no network, writes
-          # limited to the grants above). Known gap: nono attributes a command a hook runs
-          # to its git ancestor, so a hook can still call `ssh` and the signer through the
-          # git edges below, with network and the ssh agent. No argv rule tells a hook's
-          # call from git's own transport. Raw rules do not expand $WORKDIR (checked with
-          # `nono profile show`), so the regex is anchored to workmux worktrees
-          # (<worktreesDir>/<project>/<handle>/.../.husky/...) plus the shebang interpreters.
-          # macOS /bin/sh is a wrapper that execs /bin/bash (/private/var/select/sh), so both
-          # are needed.
-          ''(allow process-exec* (regex #"^${worktreesRegex}/[^/]+/[^/]+/(.+/)?\.husky/.+") (literal "/usr/bin/env") (literal "/bin/sh") (literal "/bin/bash"))''
-          # Tools the hooks run (lint-staged, oxfmt, knip): pnpm's node_modules/.bin shims are
-          # `#!/bin/sh` files, and the native addons they load (.node) need file-map-executable.
-          # Only the shims are exec'd, the package JS is just read. Same accepted gap as above:
-          # the session can write node_modules.
-          ''(allow process-exec* (regex #"^${worktreesRegex}/[^/]+/[^/]+/(.+/)?node_modules/\.bin/[^/]+$"))''
-          ''(allow file-map-executable (regex #"^${worktreesRegex}/[^/]+/[^/]+/(.+/)?node_modules/.+\.node$"))''
           ''(deny file-write* (regex #"/\.[gG][iI][tT]/([cC][oO][nN][fF][iI][gG](\.[wW][oO][rR][kK][tT][rR][eE][eE])?|[hH][oO][oO][kK][sS](/.*)?|([wW][oO][rR][kK][tT][rR][eE][eE][sS]|[mM][oO][dD][uU][lL][eE][sS])/.+/([cC][oO][nN][fF][iI][gG](\.[wW][oO][rR][kK][tT][rR][eE][eE])?|[hH][oO][oO][kK][sS](/.*)?))$"))''
           # Linked-worktree admin files: a rewritten commondir/gitdir can redirect git
           # to a session-controlled config.
@@ -228,7 +197,6 @@
           can_use = [
             signerName
             "ssh"
-            "git"
           ];
 
           from.session = {
@@ -236,19 +204,6 @@
             invocation_policy = {
               default = "allow";
               deny = gitSessionDenies;
-            };
-          };
-
-          # Git run by a hook inside the session edge (e.g. lint-staged in the husky pre-commit).
-          # Without this edge the nested call is denied (`missing from.git`). Same sandbox as the
-          # session edge, so it gains no access; the argv rules are the session's minus `-c`
-          # (see gitNestedDenies). Git run by the workmux edge's hooks would
-          # land here too, but that edge has no exec grants for hooks.
-          from.git = {
-            sandbox = sessionGitSandbox;
-            invocation_policy = {
-              default = "allow";
-              deny = gitNestedDenies;
             };
           };
 
