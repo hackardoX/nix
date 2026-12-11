@@ -6,7 +6,8 @@ let
   backrestGid = 920;
   backrestUser = "backrest";
   backrestGroup = "backrest";
-  backrestDataDir = "/var/lib/backrest";
+  backrestAppDir = "/var/lib/backrest";
+  backrestDataDir = "/var/lib/data/backrest";
   backrestConfigDir = "/var/lib/backrest/config";
   backrestCacheDir = "/var/lib/backrest/cache";
 
@@ -66,7 +67,7 @@ in
         isSystemUser = true;
         group = backrestGroup;
         extraGroups = [ "homelab-users" ] ++ lib.unique (map (j: j.group) jobs);
-        home = backrestDataDir;
+        home = backrestAppDir;
         createHome = true;
         autoSubUidGidRange = true;
         linger = true;
@@ -77,9 +78,19 @@ in
       };
 
       systemd.tmpfiles.rules = [
+        "d ${backrestAppDir} 0750 ${backrestUser} ${backrestGroup} -"
         "d ${backrestDataDir} 0750 ${backrestUser} ${backrestGroup} -"
         "d ${backrestConfigDir} 0750 ${backrestUser} ${backrestGroup} -"
         "d ${backrestCacheDir} 0750 ${backrestUser} ${backrestGroup} -"
+      ];
+
+      boot.initrd.impermanence.persist.directories = [
+        {
+          directory = backrestConfigDir;
+          user = backrestUser;
+          group = backrestGroup;
+          mode = "0750";
+        }
       ];
 
       home-manager.users.${backrestUser} = {
@@ -105,7 +116,7 @@ in
           BACKREST_DATA = backrestDataDir;
           BACKREST_RESTIC_COMMAND = "${pkgs.restic}/bin/restic";
           XDG_CACHE_HOME = backrestCacheDir;
-          HOME = backrestDataDir;
+          HOME = backrestAppDir;
         };
 
         serviceConfig = {
@@ -126,6 +137,7 @@ in
           ProtectSystem = "strict";
           ProtectHome = true;
           ReadWritePaths = [
+            backrestAppDir
             backrestDataDir
             backrestConfigDir
             backrestCacheDir
@@ -134,9 +146,22 @@ in
         };
 
         preStart = ''
-          cp ${backrestConfig} ${backrestConfigDir}/config.json
-          chown ${backrestUser}:${backrestGroup} ${backrestConfigDir}/config.json
-          chmod 640 ${backrestConfigDir}/config.json
+          config=${backrestConfigDir}/config.json
+          if [ -s "$config" ] && ${lib.getExe pkgs.jq} --slurpfile old "$config" '
+            ($old[0].repos // []) as $known
+            | .repos |= map(
+                . as $repo
+                | ([$known[] | select(.id == $repo.id and .uri == $repo.uri and (.guid // "") != "")] | first) as $k
+                | if $k then del($repo.auto_initialize) + { guid: $k.guid } else $repo end
+              )
+          ' ${backrestConfig} > "$config.new"; then
+            mv "$config.new" "$config"
+          else
+            rm -f "$config.new"
+            cp ${backrestConfig} "$config"
+          fi
+          chown ${backrestUser}:${backrestGroup} "$config"
+          chmod 640 "$config"
         '';
       };
 
