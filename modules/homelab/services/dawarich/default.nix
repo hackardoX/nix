@@ -66,7 +66,6 @@ in
     systemd.tmpfiles.rules = [
       "d ${dawarichAppDir} 0750 ${dawarichUser} ${dawarichGroup} -"
       "d ${dawarichDataDir} 0750 ${dawarichUser} ${dawarichGroup} -"
-      "d ${dawarichDataDir}/db_data 0750 ${dawarichUser} ${dawarichGroup} -"
       "d ${dawarichDataDir}/postgresql 0750 ${dawarichUser} ${dawarichGroup} -"
       "d ${dawarichDataDir}/postgresql/data 0750 ${dawarichUser} ${dawarichGroup} -"
       "d ${dawarichDataDir}/postgresql/wal 0750 ${dawarichUser} ${dawarichGroup} -"
@@ -188,6 +187,7 @@ in
           paths = [
             "${dawarichAppDir}/storage"
             "${dawarichAppDir}/public"
+            "${dawarichAppDir}/watched"
           ];
           schedule = "daily";
           retention = "standard";
@@ -288,7 +288,6 @@ in
             "${dawarichAppDir}/public:/var/app/public"
             "${dawarichAppDir}/watched:/var/app/tmp/imports/watched"
             "${dawarichAppDir}/storage:/var/app/storage"
-            "${dawarichDataDir}/db_data:/dawarich_db_data"
           ];
 
           environment = sharedEnv // {

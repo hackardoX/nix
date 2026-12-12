@@ -234,7 +234,18 @@ in
           "d ${immichAppDir}/ml-dotcache 0750 ${immichUser} ${immichGroup} -"
           "d ${immichAppDir}/ml-config 0750 ${immichUser} ${immichGroup} -"
           "d ${immichAppDir}/config 0750 ${immichUser} ${immichGroup} -"
-        ];
+        ]
+        ++
+          lib.concatMap
+            (folder: [
+              "d ${immichAppDir}/photos/${folder} 0750 ${immichUser} ${immichGroup} -"
+              "f ${immichAppDir}/photos/${folder}/.immich 0640 ${immichUser} ${immichGroup} -"
+            ])
+            [
+              "thumbs"
+              "encoded-video"
+              "backups"
+            ];
 
         services.backup.jobs.immich = {
           paths = [

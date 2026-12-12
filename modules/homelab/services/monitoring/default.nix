@@ -317,7 +317,6 @@ in
       home.stateVersion = "26.05";
       imports = with config.flake.modules.homeManager; [
         base
-        backup
         podman-secrets
         # The podman exporter reads this user's podman socket.
         homelab-podman-socket
@@ -335,11 +334,6 @@ in
         key = "authelia_oidc/grafana";
         owner = monitoringUser;
         group = monitoringGroup;
-      };
-      "monitoring/backup_encryption_key" = {
-        owner = monitoringUser;
-        group = monitoringGroup;
-        mode = "0640";
       };
       "authelia_oidc/grafana" = {
         owner = config.flake.meta.users.authelia.name;
@@ -401,20 +395,6 @@ in
         "d ${monitoringAppDir}/alloy 0750 ${monitoringUser} ${monitoringGroup} -"
         "d ${monitoringAppDir}/alloy/data 0750 ${monitoringUser} ${monitoringGroup} -"
       ];
-
-      # Dashboards and users live in Grafana's SQLite database; the datasources
-      # are provisioned from this file. The dump is a consistent copy of the
-      # live database.
-      services.backup.jobs.grafana = {
-        db = {
-          type = "sqlite";
-          dbPath = "${monitoringAppDir}/grafana/data/grafana.db";
-        };
-        schedule = "weekly";
-        retention = "extended";
-        providers = [ "koofr" ];
-        encryptionKey = osConfig.sops.secrets."monitoring/backup_encryption_key".path;
-      };
 
       services.podman.enable = true;
 

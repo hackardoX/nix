@@ -163,6 +163,8 @@ in
         ];
 
         services.backup.jobs.reactive-resume = {
+          # Uploaded pictures (no S3 is configured, so they are stored here).
+          paths = [ "${reactiveResumeAppDir}/data" ];
           schedule = "daily";
           retention = "standard";
           providers = [ "koofr" ];
