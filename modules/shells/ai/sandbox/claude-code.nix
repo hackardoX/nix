@@ -1,6 +1,6 @@
-{
+{ lib, ... }: {
   flake.modules.homeManager.nono =
-    hmArgs@{ lib, pkgs, ... }:
+    hmArgs@{ pkgs, ... }:
     let
       claudeCode = hmArgs.config.programs.claude-code;
     in

@@ -1,8 +1,11 @@
-{ inputs, ... }:
+{
+  inputs,
+  lib,
+  ...
+}:
 {
   flake.modules.homeManager.claude-code =
     hmArgs@{
-      lib,
       options,
       pkgs,
       ...
