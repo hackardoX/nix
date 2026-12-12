@@ -223,6 +223,8 @@ in
         ];
 
         services.backup.jobs.sure-finance = {
+          # Active Storage files (receipts, imports, statements).
+          paths = [ "${sureFinanceAppDir}/storage" ];
           schedule = "daily";
           retention = "standard";
           providers = [ "koofr" ];

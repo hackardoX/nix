@@ -140,6 +140,9 @@ in
 
   flake.modules.homeManager.homelab-job-ops = { osConfig, ... }: {
     services.backup.jobs.job-ops = {
+      # Uploaded documents, Resume Studio assets and generated PDFs. The
+      # database is dumped, it is not in this directory.
+      paths = [ jobOpsAppDir ];
       db = {
         type = "sqlite";
         dbPath = "${jobOpsDataDir}/jobs.db";

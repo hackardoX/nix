@@ -153,8 +153,13 @@ in
     in
     {
 
+      # PocketBase runs its database in WAL mode, so a file copy of the live
+      # data.db could be torn: the dump is a consistent copy.
       services.backup.jobs.beszel = {
-        paths = [ beszelDataDir ];
+        db = {
+          type = "sqlite";
+          dbPath = "${beszelDataDir}/data.db";
+        };
         schedule = "weekly";
         retention = "extended";
         providers = [ "koofr" ];
