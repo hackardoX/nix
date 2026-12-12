@@ -29,7 +29,6 @@ let
       buttonText = "Login with Authelia";
       clientId = config.flake.meta.oidc-clients.immich.clientId;
       clientSecret = "";
-      defaultStorageQuota = 0;
       issuerUrl = "https://${hosts.auth}";
       mobileOverrideEnabled = false;
       mobileRedirectUri = "";
