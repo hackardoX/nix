@@ -225,7 +225,10 @@ in
           paths = [ "${sureFinanceAppDir}/storage" ];
           schedule = "daily";
           retention = "standard";
-          providers = [ "koofr" ];
+          providers = [
+            "koofr"
+            "proton-drive"
+          ];
           encryptionKey = osConfig.sops.secrets."sure-finance/backup_encryption_key".path;
           db = {
             type = "postgresql";

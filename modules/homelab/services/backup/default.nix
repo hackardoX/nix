@@ -1,6 +1,6 @@
 { config, lib, ... }:
 let
-  inherit (config.flake.lib.backup) jobsOf;
+  inherit (config.flake.lib.backup) jobsOf targetsOf;
 
   backrestUid = 920;
   backrestGid = 920;
@@ -35,19 +35,19 @@ in
 
   # Backrest reads the repositories through the append-only gateway sockets
   # (services.backup-gateway.socketDir), not with the storage credentials. It
-  # gets one repository, and the group that reaches its socket, for every backup
-  # job, so a new job needs no entry here.
+  # gets one repository for every backup job and provider, and the group that
+  # reaches its sockets, so a new job needs no entry here.
   flake.modules.nixos.homelab-backup =
     nixosArgs@{ pkgs, ... }:
     let
       jobs = jobsOf nixosArgs.config;
 
       backrestRepos = map (j: {
-        id = j.name;
-        uri = "rest:http+unix://${nixosArgs.config.services.backup-gateway.socketDir}/${j.name}.sock:/";
+        inherit (j) id;
+        uri = "rest:http+unix://${nixosArgs.config.services.backup-gateway.socketDir}/${j.id}.sock:/";
         env = [ "RESTIC_PASSWORD_FILE=${j.job.encryptionKey}" ];
         auto_initialize = true;
-      }) jobs;
+      }) (targetsOf nixosArgs.config);
 
       backrestConfig = pkgs.writeText "backrest-config.json" (
         builtins.toJSON {

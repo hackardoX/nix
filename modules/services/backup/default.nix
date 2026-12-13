@@ -50,6 +50,7 @@
       # reached through its append-only sockets and this user holds no storage
       # credentials; pruning is done by the gateway's own job.
       gatewaySocketDir = (hmArgs.osConfig or { }).services.backup-gateway.socketDir or null;
+      gatewayProviders = (hmArgs.osConfig or { }).services.backup-gateway.providers or null;
       # Backrest attributes a snapshot to a plan and an instance by the tags
       # plan:<id> and created-by:<instance>. Without them the snapshot shows up
       # as _unassociated_. The instance must equal the one in Backrest's config
@@ -105,7 +106,7 @@
         {
           repository =
             if gatewaySocketDir != null then
-              "rest:http+unix://${gatewaySocketDir}/${jobName}.sock:/"
+              "rest:http+unix://${gatewaySocketDir}/${mkBackupName jobName provider}.sock:/"
             else
               "rclone:${provider}:backup/${destination}";
           passwordFile = jobCfg.encryptionKey;
@@ -220,8 +221,8 @@
               message = "backup: job '${name}' has a relative path in paths (${lib.concatStringsSep ", " job.paths}), use absolute paths";
             }
             {
-              assertion = gatewaySocketDir == null || job.providers == [ "koofr" ];
-              message = "backup: job '${name}' must use providers = [ \"koofr\" ] while the backup gateway is enabled (it only fronts Koofr)";
+              assertion = gatewayProviders == null || lib.all (p: lib.elem p gatewayProviders) job.providers;
+              message = "backup: job '${name}' names providers the backup gateway does not serve (${lib.concatStringsSep ", " (lib.subtractLists gatewayProviders job.providers)}), it serves ${lib.concatStringsSep ", " gatewayProviders}";
             }
           ]) cfg.jobs
         );
