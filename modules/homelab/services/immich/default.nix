@@ -54,9 +54,6 @@ in
     icon = "sh-immich.webp";
     href = "https://${hosts.immich}";
     siteMonitor = "http://localhost:${toString reverseProxyPort}";
-    widget = config.flake.lib.beszel.mkWidget {
-      systemId = "Immich";
-    };
     # The key (secret homepage/immich_key) is an Immich API key with the
     # server.statistics permission: Account Settings > API Keys. Version 2 is
     # for Immich >= 1.118.

@@ -27,9 +27,6 @@ in
     icon = "sh-tandoor-recipes.webp";
     href = "https://${hosts.recipes}";
     siteMonitor = "http://localhost:${toString reverseProxyPort}/api/health";
-    widget = config.flake.lib.beszel.mkWidget {
-      systemId = "Tandoor";
-    };
     # The key (secret homepage/tandoor_key) is a user API token with the read
     # scope: Settings > API > Generate.
     widgets = [
