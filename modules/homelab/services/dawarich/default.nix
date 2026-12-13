@@ -30,9 +30,6 @@ in
     dockerServer = "dawarich";
     dockerSocketProxyPort = config.flake.meta.reverse-proxy.ports.dawarich-docker-socket-proxy;
     pingPort = reverseProxyPort;
-    widget = config.flake.lib.beszel.mkWidget {
-      systemId = "Dawarich";
-    };
   };
 
   flake.meta.oidc-clients.dawarich = {
