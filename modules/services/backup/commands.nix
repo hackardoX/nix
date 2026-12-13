@@ -135,17 +135,18 @@ in
           }
 
           usage() {
-            echo "usage: backup-restore <job> list" >&2
-            echo "       backup-restore <job> extract <dir> [snapshot]" >&2
-            echo "       backup-restore <job> restore [snapshot] [--only files|db] [--dry-run] [--yes]" >&2
+            echo "usage: backup-restore <job>[:<provider>] list" >&2
+            echo "       backup-restore <job>[:<provider>] extract <dir> [snapshot]" >&2
+            echo "       backup-restore <job>[:<provider>] restore [snapshot] [--only files|db] [--dry-run] [--yes]" >&2
             echo "jobs: ${jobNames}" >&2
+            echo "Without :<provider>, list shows every provider and the others use the job's first." >&2
           }
 
           job_info() {
             user=""
             group=""
             home=""
-            repo=""
+            repos=()
             key=""
             paths=()
             services=()
@@ -171,7 +172,9 @@ in
                     user=${quote j.user}
                     group=${quote j.group}
                     home=${quote config.users.users.${j.user}.home}
-                    repo=${quote "rest:http+unix://${socketDir}/${j.name}.sock:/"}
+                    repos=${
+                      bashArray (map (p: "${p}=rest:http+unix://${socketDir}/${j.name}-${p}.sock:/") j.job.providers)
+                    }
                     key=${quote (toString j.job.encryptionKey)}
                     paths=${bashArray j.job.paths}
                     services=${bashArray (timerUnits j)}
@@ -198,23 +201,55 @@ in
             usage
             exit 2
           fi
-          job=$1
+          job=''${1%%:*}
+          provider=""
+          if [ "$job" != "$1" ]; then
+            provider=''${1#*:}
+          fi
           cmd=$2
           shift 2
           job_info "$job" || {
             usage
             die "unknown job '$job'"
           }
+          [ "''${#repos[@]}" -gt 0 ] || die "$job has no providers"
 
-          # The repository is reached through the job's append-only gateway socket.
-          # Restoring only reads, so that is enough.
-          export RESTIC_REPOSITORY=$repo
+          repo_of() {
+            local entry
+            for entry in "''${repos[@]}"; do
+              if [ "''${entry%%=*}" = "$1" ]; then
+                echo "''${entry#*=}"
+                return 0
+              fi
+            done
+            return 1
+          }
+
+          # The repository is reached through the append-only gateway socket of
+          # the job and provider. Restoring only reads, so that is enough.
+          all_providers=0
+          if [ -n "$provider" ]; then
+            RESTIC_REPOSITORY=$(repo_of "$provider") || die "$job has no provider '$provider'"
+          else
+            all_providers=1
+            provider=''${repos[0]%%=*}
+            RESTIC_REPOSITORY=''${repos[0]#*=}
+          fi
+          export RESTIC_REPOSITORY
           export RESTIC_PASSWORD_FILE=$key
           export RESTIC_CACHE_DIR=/var/cache/backup-restore/$job
           mkdir -p "$RESTIC_CACHE_DIR"
 
           case "$cmd" in
             list)
+              if [ "$all_providers" = 1 ]; then
+                status=0
+                for entry in "''${repos[@]}"; do
+                  echo "== ''${entry%%=*}"
+                  RESTIC_REPOSITORY=''${entry#*=} restic snapshots || status=1
+                done
+                exit "$status"
+              fi
               restic snapshots
               ;;
 
@@ -290,7 +325,7 @@ in
               ts=$(date +%Y%m%dT%H%M%S)
               safety=$safety_base/pre-restore-$ts
 
-              echo "job:       $job (user $user)"
+              echo "job:       $job (user $user), from $provider"
               restic snapshots "$snapshot_id"
               echo "stops:     timers of ''${services[*]}; containers ''${stop[*]}"
               if [ "$do_files" = 1 ]; then

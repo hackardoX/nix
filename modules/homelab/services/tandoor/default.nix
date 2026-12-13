@@ -176,7 +176,10 @@ in
           ];
           schedule = "daily";
           retention = "standard";
-          providers = [ "koofr" ];
+          providers = [
+            "koofr"
+            "proton-drive"
+          ];
           encryptionKey = osConfig.sops.secrets."tandoor/backup_encryption_key".path;
           db = {
             type = "postgresql";

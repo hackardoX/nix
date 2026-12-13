@@ -9,7 +9,7 @@ services.backup.jobs.immich = {
   paths = [ "/var/lib/immich/photos" ];
   schedule = "daily";       # hourly, daily, weekly (default: daily)
   retention = "standard";   # short, standard, extended (default: standard)
-  providers = [ "koofr" ];  # default: all defined rclone remotes
+  providers = [ "koofr" "proton-drive" ];  # default: all defined rclone remotes
   destination = "immich";   # default: job name
   encryptionKey = osConfig.sops.secrets."immich/backup_encryption_key".path;
 };
@@ -18,9 +18,10 @@ services.backup.jobs.immich = {
 This creates, as systemd **user** units of the user that declares the job (so
 `systemctl list-timers` as root does not show them):
 
-- `restic-backups-immich-koofr.service` and `.timer`
-- Repository: `koofr:backup/immich` (reached through the gateway socket, see
-  [below](#append-only-gateway-backup-gateway))
+- `restic-backups-immich-<provider>.service` and `.timer`, one pair per provider
+- Repository: `<provider>:backup/immich`, one per provider (reached through the
+  gateway socket, see [below](#append-only-gateway-backup-gateway)). Each
+  provider holds its own independent repository, so Backrest lists both.
 - Integrity check: runs after each backup
 - Snapshot tags `plan:immich` and `created-by:<hostname>`: Backrest groups
   snapshots under the plan and instance these name. A snapshot without them
@@ -102,25 +103,33 @@ The dump file is written atomically to `/var/lib/backups/<job>/db/<job>_dump.sql
 ## Append-only gateway (`backup-gateway`)
 
 By default every user with a backup job holds the storage credentials (the
-Koofr password), so one compromised service can delete or overwrite every
+account passwords), so one compromised service can delete or overwrite every
 repository. Importing `flake.modules.nixos.backup-gateway` on the host changes
 that:
 
-- For each job, a socket-activated `backup-gateway-<job>` unit serves
-  `koofr:backup/<job>` to restic over `/run/backup-gateway/<job>.sock`
-  (`rclone serve restic --append-only`: new files only, existing files cannot be
-  overwritten, only locks can be deleted).
+- For each job and provider, a socket-activated `backup-gateway-<job>-<provider>`
+  unit serves `backup/<job>` of that provider to restic over
+  `/run/backup-gateway/<job>-<provider>.sock`. It runs
+  `rclone serve restic --append-only`: new files only, existing files cannot be
+  overwritten, only locks can be deleted.
 - The socket is `0660`, group = the job user's group, so a service reaches its
-  own repository and no other. The units get the Koofr password through
-  `LoadCredential`; service users no longer need it or the `rclone` group.
-- Jobs then use `rest:http+unix://.../<job>.sock:/`, and their own `forget` /
-  prune is off, because the socket refuses it. The weekly `backup-prune-<job>`
-  timer applies the job's `retention` instead (it holds the Koofr password and
-  the repository key, in a sandboxed `DynamicUser` unit).
-- Jobs must use `providers = [ "koofr" ]`.
+  own repositories and no other. The units get the provider's credentials
+  through `LoadCredential`; service users no longer need them or the `rclone`
+  group.
+- Jobs then use `rest:http+unix://.../<job>-<provider>.sock:/`, and their own
+  `forget` / prune is off, because the socket refuses it. The weekly
+  `backup-prune-<job>-<provider>` timer applies the job's `retention` instead (it
+  holds the provider's credentials and the repository key, in a sandboxed
+  `DynamicUser` unit).
+- Jobs may only name providers the gateway serves
+  (`services.backup-gateway.providers`: `koofr` and `proton-drive`). A provider
+  is defined in `gateway.nix` by its credentials and the rclone remote built
+  from them.
+- Every gateway and prune unit starts a fresh rclone, and so a fresh login. The
+  Proton Drive session is not kept between starts.
 
 This stops a compromised service. It does not stop root on the host.
-A failed `backup-prune-<job>` is not notified; check
+A failed `backup-prune-<job>-<provider>` is not notified; check
 `systemctl list-units 'backup-prune-*'`.
 
 ## Commands (`backup-commands`)
@@ -140,12 +149,16 @@ run and exits non-zero when the unit failed. It does not start while a
 `backup-restore` of the same job is running (both take a lock in `/run/lock`).
 
 ```sh
-backup-restore <job> list
-backup-restore <job> extract <dir> [snapshot]
-backup-restore <job> restore [snapshot] [--only files|db] [--dry-run] [--yes]
+backup-restore <job>[:<provider>] list
+backup-restore <job>[:<provider>] extract <dir> [snapshot]
+backup-restore <job>[:<provider>] restore [snapshot] [--only files|db] [--dry-run] [--yes]
 ```
 
-- `list` shows the snapshots.
+- `<job>:<provider>` (for example `immich:proton-drive`) picks the provider's
+  repository. Without it `list` shows every provider, and `extract` and
+  `restore` use the job's first provider.
+- `list` shows the snapshots. It exits non-zero when a provider fails, after
+  showing the others.
 - `extract` restores a snapshot into `<dir>` and touches nothing else. This is
   the way to look at a backup. A directory it creates is private (`0700`); an
   existing one keeps its mode. Do not extract a large job such as Immich's photos.

@@ -164,7 +164,10 @@ in
           paths = [ "${reactiveResumeAppDir}/data" ];
           schedule = "daily";
           retention = "standard";
-          providers = [ "koofr" ];
+          providers = [
+            "koofr"
+            "proton-drive"
+          ];
           encryptionKey = osConfig.sops.secrets."reactive-resume/backup_encryption_key".path;
           db = {
             type = "postgresql";

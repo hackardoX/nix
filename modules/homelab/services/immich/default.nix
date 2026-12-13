@@ -254,7 +254,10 @@ in
           ];
           schedule = "daily";
           retention = "standard";
-          providers = [ "koofr" ];
+          providers = [
+            "koofr"
+            "proton-drive"
+          ];
           encryptionKey = osConfig.sops.secrets."immich/backup_encryption_key".path;
           db = {
             type = "postgresql";

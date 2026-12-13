@@ -45,23 +45,27 @@ let
           "home-manager.users.${user} defines rclone remotes (${toString (lib.attrNames h.programs.rclone.remotes)}): it would hold storage credentials, use the backup gateway"
         ++ lib.concatLists (
           lib.mapAttrsToList (
-            job: _:
-            let
-              socket = host.systemd.sockets."backup-gateway-${job}" or null;
-              group = host.users.users.${user}.group;
-            in
-            if socket == null then
-              [ "backup job ${job} (${user}) has no systemd.sockets.backup-gateway-${job}" ]
-            else
-              lib.optional (
-                socket.socketConfig.SocketGroup != group
-              ) "backup-gateway-${job} socket group is ${socket.socketConfig.SocketGroup}, expected ${group}"
-              ++ lib.optional (
-                socket.socketConfig.SocketMode != "0660"
-              ) "backup-gateway-${job} socket mode is ${socket.socketConfig.SocketMode}, expected 0660"
-              ++ lib.optional (
-                !lib.elem group (host.users.users.${backrestUser}.extraGroups or [ ])
-              ) "users.users.${backrestUser} is not in group ${group}, so Backrest cannot reach the ${job} socket"
+            job: j:
+            lib.concatMap (
+              provider:
+              let
+                id = "${job}-${provider}";
+                socket = host.systemd.sockets."backup-gateway-${id}" or null;
+                group = host.users.users.${user}.group;
+              in
+              if socket == null then
+                [ "backup job ${job} (${user}) has no systemd.sockets.backup-gateway-${id}" ]
+              else
+                lib.optional (
+                  socket.socketConfig.SocketGroup != group
+                ) "backup-gateway-${id} socket group is ${socket.socketConfig.SocketGroup}, expected ${group}"
+                ++ lib.optional (
+                  socket.socketConfig.SocketMode != "0660"
+                ) "backup-gateway-${id} socket mode is ${socket.socketConfig.SocketMode}, expected 0660"
+                ++ lib.optional (
+                  !lib.elem group (host.users.users.${backrestUser}.extraGroups or [ ])
+                ) "users.users.${backrestUser} is not in group ${group}, so Backrest cannot reach the ${id} socket"
+            ) j.providers
           ) (h.services.backup.jobs or { })
         )
       ) hmUsers

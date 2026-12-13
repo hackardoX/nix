@@ -43,4 +43,4 @@ The module configures a daily backup job that captures:
 - PostgreSQL data (`/var/lib/data/tandoor/postgres`)
 - User media files (`/var/lib/containers/tandoor/mediafiles`)
 
-Backups are encrypted with the `backup_encryption_key` secret and uploaded to the `koofr` provider.
+Backups are encrypted with the `backup_encryption_key` secret and uploaded to the `koofr` and `proton-drive` providers.

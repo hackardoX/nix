@@ -163,7 +163,10 @@ in
         };
         schedule = "weekly";
         retention = "extended";
-        providers = [ "koofr" ];
+        providers = [
+          "koofr"
+          "proton-drive"
+        ];
         encryptionKey = osConfig.sops.secrets."beszel/backup_encryption_key".path;
       };
 
