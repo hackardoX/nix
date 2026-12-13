@@ -40,7 +40,11 @@ in
       providers = {
         koofr = {
           credentials.koofr-password = config.sops.secrets."rclone/koofr/password".path;
+          # Koofr answers bursts of requests with 429 and rclone does not retry
+          # it, so every gateway and prune process paces itself.
           env = ''
+            export RCLONE_TPSLIMIT=10
+            export RCLONE_TPSLIMIT_BURST=1
             export RCLONE_CONFIG_STORE_TYPE=koofr
             export RCLONE_CONFIG_STORE_ENDPOINT=https://app.koofr.net
             export RCLONE_CONFIG_STORE_USER=${lib.escapeShellArg koofrEmail}
