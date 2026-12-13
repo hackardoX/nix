@@ -142,6 +142,7 @@ in
           virtualHosts."${authDomain}" = {
             extraConfig = ''
               import reverse_proxy_common
+              import request_body_default
               reverse_proxy localhost:${toString autheliaPort}
             '';
           };

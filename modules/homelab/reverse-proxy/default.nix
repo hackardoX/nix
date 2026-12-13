@@ -233,16 +233,23 @@ in
               }
             }
 
+            # Default upload cap, imported next to reverse_proxy_common. It is
+            # not part of that snippet because Caddy runs every request_body
+            # handler in order, so a vhost cannot raise a cap set by an imported
+            # snippet: the smallest one wins. A vhost that needs bigger uploads
+            # (Immich) sets its own request_body and skips this import.
+            (request_body_default) {
+              request_body {
+                max_size 10MB
+              }
+            }
+
             (reverse_proxy_common) {
               crowdsec
               import common_headers
               import geoblock
               import tls_hardened
               import rate_limit_common
-
-              request_body {
-                max_size 10MB
-              }
 
               encode zstd gzip
             }
