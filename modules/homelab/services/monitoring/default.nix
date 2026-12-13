@@ -429,7 +429,7 @@ in
       };
 
       services.podman.containers.podman-exporter = {
-        image = "quay.io/navidys/prometheus-podman-exporter:v1.21.2";
+        image = "quay.io/navidys/prometheus-podman-exporter:v2.0.0";
         autoStart = true;
         userNS = "keep-id";
         user = "%U";
