@@ -107,7 +107,7 @@ in
   flake.meta.oidc-clients.homepage = {
     clientId = "homepage";
     clientName = "Homepage";
-    policy = "admin-only";
+    policy = "two_factor";
     redirectUris = [ "https://${hosts.homepage}/api/auth/callback/homepage-oidc" ];
     extraYamlLines = [
       ''token_endpoint_auth_method: "client_secret_basic"''
