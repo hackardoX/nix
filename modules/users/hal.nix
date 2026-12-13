@@ -48,6 +48,7 @@
       base
       git
       github
+      nix-github-access-token
       sops
       ssh
     ];
