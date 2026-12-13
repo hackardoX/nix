@@ -54,6 +54,119 @@
         shell = "${direnvShell}";
       };
 
+      # Brokered git runs no hooks (sandbox/git-broker.nix), so this `git` runs the repo's pre-commit
+      # hook before `git commit`, here in the session, where the project's PATH, caches and exec
+      # grants are right. Everything else goes straight to nono's git shim, the next `git` on PATH.
+      # Only pre-commit: other hooks (commit-msg, pre-push) and the hooks of commits made by
+      # workmux do not run. The hook is found through core.hooksPath in the repo's own config (a
+      # global one is not read), because `git config` is denied here and brokered git sees an empty
+      # hooks path. `-n`/`--no-verify` skips it, as in git.
+      gitPreCommit = pkgs.writeShellApplication {
+        name = "git";
+        text = ''
+          self=''${0%/*}
+          IFS=: read -ra dirs <<<"$PATH"
+          rest=
+          for d in "''${dirs[@]}"; do
+            [ "$d" = "$self" ] || rest=''${rest:+$rest:}$d
+          done
+          shim() { PATH=$rest exec git "$@"; }
+          call() { PATH=$rest git "''${pre[@]}" "$@"; }
+          inhook=''${AGENT_GIT_HOOK-}
+
+          # A hook's `git -c k=v ...` (lint-staged) would be denied by the session edge: drop it there.
+          pre=()
+          while [ $# -gt 0 ]; do
+            case $1 in
+              -c | -C | --git-dir | --work-tree | --namespace)
+                [ $# -ge 2 ] || break
+                if [ "$1" != -c ] || [ -z "$inhook" ]; then pre+=("$1" "$2"); fi
+                shift 2 ;;
+              -*) pre+=("$1"); shift ;;
+              *) break ;;
+            esac
+          done
+          sub=''${1-}
+          [ $# -eq 0 ] || shift
+          if [ "$sub" != commit ] || [ -n "$inhook" ]; then
+            shim "''${pre[@]}" ''${sub:+"$sub"} "$@"
+          fi
+
+          # Short flags are read until the first one that takes a value (-m, -F, ...), and the next
+          # argument is then that value, so a message like "-n" is not taken for a flag.
+          all=
+          skip=
+          skipnext=
+          for a in "$@"; do
+            if [ -n "$skipnext" ]; then skipnext=; continue; fi
+            case $a in
+              --) break ;;
+              --all) all=1 ;;
+              --no-verify | --dry-run) skip=1 ;;
+              --*) ;;
+              -?*)
+                c=''${a#-}
+                while [ -n "$c" ]; do
+                  case $c in
+                    [mFCct]*)
+                      if [ ''${#c} -eq 1 ]; then skipnext=1; fi
+                      break ;;
+                    [Su]*) break ;;
+                    a*) all=1 ;;
+                    n*) skip=1 ;;
+                  esac
+                  c=''${c#?}
+                done ;;
+            esac
+          done
+          if [ -n "$skip" ]; then shim "''${pre[@]}" commit "$@"; fi
+
+          if ! out=$(call rev-parse --path-format=absolute --git-common-dir --show-toplevel 2>/dev/null); then
+            shim "''${pre[@]}" commit "$@"
+          fi
+          mapfile -t repo <<<"$out"
+          common=''${repo[0]-}
+          top=''${repo[1]-}
+          if [ -z "$top" ]; then shim "''${pre[@]}" commit "$@"; fi
+
+          hp=
+          if [ -r "$common/config" ]; then
+            core=
+            while IFS= read -r l || [ -n "$l" ]; do
+              t=''${l//[[:space:]]/}
+              case ''${t,,} in
+                "[core]") core=1 ;;
+                "["*) core= ;;
+                hookspath=*) [ -z "$core" ] || hp=''${l#*=} ;;
+              esac
+            done <"$common/config"
+          else
+            echo "git: cannot read $common/config, core.hooksPath not checked" >&2
+          fi
+          hp=''${hp#"''${hp%%[![:space:]]*}"}
+          hp=''${hp%"''${hp##*[![:space:]]}"}
+          hp=''${hp//\"/}
+          case $hp in
+            "") dir=$common/hooks ;;
+            /*) dir=$hp ;;
+            *) dir=$top/$hp ;;
+          esac
+
+          hook=$dir/pre-commit
+          if [ -x "$hook" ]; then
+            # The hook sees the index, which `commit -a` only fills afterwards.
+            [ -z "$all" ] || call add -u
+            rc=0
+            (cd "$top" && AGENT_GIT_HOOK=1 "$hook") || rc=$?
+            if [ "$rc" -ne 0 ]; then
+              echo "git: pre-commit hook failed (exit $rc), no commit created" >&2
+              exit "$rc"
+            fi
+          fi
+          shim "''${pre[@]}" commit "$@"
+        '';
+      };
+
       # `shell` must be an executable path whose name is not zsh (OpenCode then calls it as
       # `<shell> -c <command>`). direnv prints nothing for a blocked .envrc and cannot allow one
       # here, so the shell then starts without the project environment.
@@ -70,6 +183,7 @@
         unset IFS
         eval "$(${lib.getExe pkgs.direnv} export bash 2>/dev/null)" || true
         if [ -n "$shims" ]; then PATH=$shims:$PATH; fi
+        PATH=${gitPreCommit}/bin:$PATH
         # OpenCode passes +o nomatch to zsh itself (unmatched globs stay literal, as in bash).
         if [ "''${1-}" = -c ]; then
           shift

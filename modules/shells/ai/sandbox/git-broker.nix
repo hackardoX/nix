@@ -38,13 +38,17 @@
         environment = commandEnv // {
           # Git execs the signer by absolute path, bypassing the nono shim. This env
           # config overrides files, and the agent cannot set it.
+          # No hooks here: they would run with this sandbox's PATH, caches and exec grants, not
+          # the project's. The service shell runs pre-commit itself (`gitPreCommit` in opencode.nix).
           set_vars = {
             TMPDIR = gitTmp;
-            GIT_CONFIG_COUNT = "2";
+            GIT_CONFIG_COUNT = "3";
             GIT_CONFIG_KEY_0 = "gpg.ssh.program";
             GIT_CONFIG_VALUE_0 = signerName;
             GIT_CONFIG_KEY_1 = "maintenance.auto";
             GIT_CONFIG_VALUE_1 = "false";
+            GIT_CONFIG_KEY_2 = "core.hooksPath";
+            GIT_CONFIG_VALUE_2 = "/var/empty";
           };
         };
       };
