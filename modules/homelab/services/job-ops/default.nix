@@ -133,6 +133,7 @@ in
       extraConfig = ''
         import auth_protected
         import reverse_proxy_common
+        import request_body_default
         reverse_proxy localhost:${toString reverseProxyPort}
       '';
     };

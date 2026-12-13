@@ -168,6 +168,8 @@ in
       extraConfig = ''
         import reverse_proxy_common
 
+        # No request_body_default: its 10MB cap would still apply on top of
+        # this one and reject videos.
         request_body {
           max_size 50GB
         }
