@@ -77,6 +77,7 @@
       mcp-quark
       mcp-slack
       monorepo-ai-plugins
+      nix-github-access-token
       proton-pass
       shell
       sops

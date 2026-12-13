@@ -79,6 +79,7 @@
       github-cli
       gitlab
       media
+      nix-github-access-token
       shell
       sops
       sops-cli
