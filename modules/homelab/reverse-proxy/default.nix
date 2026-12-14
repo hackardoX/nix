@@ -143,10 +143,15 @@ in
             # (homelab-security). Without a valid key, or if CrowdSec is down,
             # nothing is blocked and Caddy keeps serving.
             order crowdsec first
+            order appsec after crowdsec
             crowdsec {
               api_url http://127.0.0.1:8080
               api_key {file./var/lib/crowdsec-caddy-bouncer/api-key}
               ticker_interval 15s
+
+              appsec_url http://127.0.0.1:7422
+              appsec_max_body_bytes 1048576
+              appsec_fail_open
             }
 
             # Read by CrowdSec (acquisition in security/crowdsec.nix).
@@ -175,9 +180,10 @@ in
                 "github.com/WeidiDeng/caddy-cloudflare-ip@v0.0.0-20231130002422-f53b62aa13cb"
                 "github.com/mholt/caddy-ratelimit@v0.1.0"
                 "github.com/fvbommel/caddy-combine-ip-ranges@v0.0.2-0.20240127132546-5624d08f5f9e"
-                "github.com/hslatman/caddy-crowdsec-bouncer/http@v0.15.0"
+                "github.com/hslatman/caddy-crowdsec-bouncer/http@v0.15.1"
+                "github.com/hslatman/caddy-crowdsec-bouncer/appsec@v0.15.1"
               ];
-              hash = "sha256-165uptUx7hbjIqShxpJPFIf9Kpsm6MM0aWhRc0WC8mI=";
+              hash = "sha256-sU3z38N6ysluiRD3UEaL8+y2rQ1AHrgVMYNNav+VkbU=";
             }).overrideAttrs
               { doInstallCheck = false; };
 
@@ -246,6 +252,7 @@ in
 
             (reverse_proxy_common) {
               crowdsec
+              appsec
               import common_headers
               import geoblock
               import tls_hardened
