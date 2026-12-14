@@ -38,6 +38,9 @@ let
   bouncerKey = "/var/lib/crowdsec-caddy-bouncer/api-key";
   crowdsecNotifier = host.systemd.services.crowdsec-ntfy or null;
   crowdsecDbPath = crowdsec.settings.config.db_config.db_path;
+  appsecListenAddrs = map (a: a.listen_addr) (
+    lib.filter (a: (a.source or null) == "appsec") crowdsec.settings.acquisitions
+  );
 
   crowdsecFailures =
     lib.optional (
@@ -58,6 +61,27 @@ let
     ++ lib.optional (
       !lib.hasInfix "order crowdsec first" caddyConfig
     ) "Caddyfile does not order the crowdsec handler"
+    ++
+      lib.optional (appsecListenAddrs != [ "127.0.0.1:7422" ])
+        "crowdsec AppSec acquisitions listen on ${toString appsecListenAddrs}, Caddy expects only 127.0.0.1:7422"
+    ++ lib.optional (
+      !lib.hasInfix "appsec_url http://127.0.0.1:7422" caddyConfig
+    ) "Caddy's crowdsec bouncer does not send requests to the AppSec component at 127.0.0.1:7422"
+    ++ lib.optional (
+      !lib.hasInfix "order appsec after crowdsec" caddyConfig
+    ) "Caddyfile does not order the appsec handler"
+    ++ lib.optional (
+      !lib.any (line: lib.trim line == "appsec") (lib.splitString "\n" caddyConfig)
+    ) "Caddy's reverse_proxy_common does not use the appsec handler, so nothing is sent to the WAF"
+    ++ lib.optional (
+      !lib.hasInfix "appsec_max_body_bytes" caddyConfig
+    ) "Caddy's appsec handler has no body size cap, so it would buffer whole uploads"
+    ++ lib.optional (
+      !lib.all (c: lib.elem c crowdsec.hub.collections) [
+        "crowdsecurity/appsec-virtual-patching"
+        "crowdsecurity/appsec-generic-rules"
+      ]
+    ) "services.crowdsec.hub.collections lacks the AppSec collections, so AppSec has no rules"
     ++ lib.optional (
       !lib.hasInfix "${bouncerKey}" host.systemd.services.crowdsec-caddy-bouncer-register.script
     ) "crowdsec-caddy-bouncer-register does not write ${bouncerKey}"

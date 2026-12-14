@@ -32,6 +32,8 @@ in
           # Caddy log parser and the generic HTTP scenarios (crawling, probing,
           # CVEs, brute force).
           "crowdsecurity/caddy"
+          "crowdsecurity/appsec-virtual-patching"
+          "crowdsecurity/appsec-generic-rules"
         ];
 
         settings = {
@@ -48,6 +50,12 @@ in
               source = "file";
               filenames = [ caddyAccessLog ];
               labels.type = "caddy";
+            }
+            {
+              source = "appsec";
+              appsec_configs = [ "crowdsecurity/appsec-default" ];
+              listen_addr = "127.0.0.1:7422";
+              labels.type = "appsec";
             }
           ];
 
