@@ -22,6 +22,7 @@ in
     };
     ports = {
       authelia = 1024;
+      backup = 2100;
       beszel = 2000;
       beszel-agent-alerting = 2001;
       beszel-agent-homepage = 2002;
@@ -33,31 +34,28 @@ in
       beszel-agent-homelab = 2008;
       beszel-agent-monitoring = 2009;
       beszel-agent-dawarich = 2010;
+      caddy-upstreams = 3020;
+      dawarich = 4000;
+      dawarich-docker-socket-proxy = 4001;
+      grafito = 7000;
+      grafana = 7100;
       homepage = 8000;
       homepage-docker-socket-proxy = 8001;
       immich = 9000;
       immich-docker-socket-proxy = 9001;
       job-ops = 10000;
       job-ops-docker-socket-proxy = 10001;
-      dawarich = 11000;
-      dawarich-docker-socket-proxy = 11001;
-      grafito = 7000;
+      loki = 12100;
+      monitoring-docker-socket-proxy = 13001;
+      node-exporter = 14100;
+      prometheus = 16090;
+      podman-exporter = 16882;
       reactive-resume = 18000;
       reactive-resume-docker-socket-proxy = 18001;
       sure-finance = 19000;
       sure-finance-docker-socket-proxy = 19001;
       tandoor = 20000;
       tandoor-docker-socket-proxy = 20001;
-      grafana = 21000;
-      monitoring-docker-socket-proxy = 21001;
-      # The rest of the monitoring stack, on loopback only. Grafana reaches
-      # Prometheus and Loki through them, and Homepage pings them.
-      prometheus = 9090;
-      loki = 3100;
-      podman-exporter = 9882;
-      backup = 2100;
-      # Read-only view of Caddy's admin API for the Homepage widget.
-      caddy-upstreams = 2020;
     };
   };
 
