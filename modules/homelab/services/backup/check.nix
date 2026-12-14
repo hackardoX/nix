@@ -13,8 +13,8 @@ let
     ;
 
   backupFailures =
-    # --- backup-restore ------------------------------------------------------
-    # backup-restore stops the containers that use a job's data. They are found
+    # --- backup restore ------------------------------------------------------
+    # backup restore stops the containers that use a job's data. They are found
     # from the containers' mounts and Requires, so a job that matches none would
     # be restored under a running service.
     lib.concatMap (
@@ -29,7 +29,7 @@ let
       in
       lib.optional (
         restoreStopContainers j.hm j.name j.job == [ ]
-      ) "backup job ${j.name} (${j.user}): no podman container of ${j.user} mounts its data or Requires its database container, backup-restore would stop nothing"
+      ) "backup job ${j.name} (${j.user}): no podman container of ${j.user} mounts its data or Requires its database container, backup restore would stop nothing"
       ++ lib.optional (
         dbContainer != null && !lib.hasAttr dbContainer containers
       ) "backup job ${j.name} (${j.user}): its database container ${dbContainer} is not in services.podman.containers"
@@ -163,9 +163,9 @@ in
             '';
       }
       // {
-        # Puts a dump back the way backup-restore does: over a live database with
+        # Puts a dump back the way backup restore does: over a live database with
         # a WAL and a SHM file in the way, then with no database left, then with a
-        # dump that is not a database. --check, which backup-restore runs before it
+        # dump that is not a database. --check, which backup restore runs before it
         # stops anything, accepts the good dump and refuses the others.
         "homelab/backup-restore-sqlite" =
           let
@@ -222,7 +222,7 @@ in
           '';
 
         # Replays a pg_dumpall --clean dump into a cluster that already has the
-        # roles and databases, the way backup-restore does into a container, and
+        # roles and databases, the way backup restore does into a container, and
         # into one that lacks them. The dumps made before --if-exists was added
         # fail to drop what is not there, which is not a reason to stop.
         "homelab/backup-restore-postgres" =
@@ -263,17 +263,14 @@ in
           '';
       }
       // lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "aarch64-linux") {
-        # Builds backup-run and backup-restore, which runs shellcheck on them.
+        # Builds the backup command, which runs shellcheck on it.
         "homelab/backup-commands" =
           pkgs.runCommand "homelab-backup-commands"
             {
-              commands = lib.filter (p: lib.elem (lib.getName p) [
-                "backup-run"
-                "backup-restore"
-              ]) host.environment.systemPackages;
+              commands = lib.filter (p: lib.getName p == "backup") host.environment.systemPackages;
             }
             ''
-              test "$(echo $commands | wc -w)" = 2
+              test "$(echo $commands | wc -w)" = 1
               touch $out
             '';
 

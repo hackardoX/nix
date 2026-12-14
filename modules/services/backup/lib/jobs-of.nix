@@ -1,7 +1,7 @@
 { lib, config, ... }:
 {
   # Every backup job of every home-manager user of a NixOS configuration. The
-  # gateway, Backrest and the backup-run and backup-restore commands are all
+  # gateway, Backrest and the backup command are all
   # generated from this list, so a new job needs no other wiring.
   flake.lib.backup.jobsOf =
     nixosConfig:

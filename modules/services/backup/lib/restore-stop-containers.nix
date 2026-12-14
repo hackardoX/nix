@@ -3,7 +3,7 @@ let
   inherit (config.flake.lib.backup) dumpInstance;
 in
 {
-  # The containers backup-restore stops while it puts a job's data back. They
+  # The containers backup restore stops while it puts a job's data back. They
   # are the podman containers of the job's user that either mount a host path
   # overlapping the job's paths (or its SQLite file), or Require the database
   # container. The database container itself keeps running: a PostgreSQL restore

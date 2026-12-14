@@ -13,7 +13,7 @@ The dashboard is automatically configured when the homelab module is imported. I
 - View backup history and metadata
 - Restore single files into `/var/lib/backrest/` only: the unit cannot write
   anywhere else (besides its own state, see Notes). To put a whole service back
-  (stop it, restore files and the database, start it) use `backup-restore`, see
+  (stop it, restore files and the database, start it) use `backup restore`, see
   the backup module
 - Auth: disabled by default (adjust in config if needed)
 

@@ -13,8 +13,8 @@ let
   bashArray = xs: "(${lib.concatMapStringsSep " " quote xs})";
 in
 {
-  # backup-run and backup-restore for every backup job of the host, generated
-  # from services.backup.jobs. Both run as root.
+  # The backup command (run, list, extract, restore) for every backup job of the
+  # host, generated from services.backup.jobs. It runs as root.
   flake.modules.nixos.backup-commands =
     {
       config,
@@ -30,96 +30,8 @@ in
       jobNames = lib.concatMapStringsSep " " (j: j.name) jobs;
       timerUnits = j: map (provider: "restic-backups-${j.name}-${provider}") j.job.providers;
 
-      backupRun = pkgs.writeShellApplication {
-        name = "backup-run";
-        runtimeInputs = [
-          pkgs.coreutils
-          pkgs.util-linux
-          systemctl
-        ];
-        text = ''
-          die() {
-            echo "backup-run: $*" >&2
-            exit 1
-          }
-
-          usage() {
-            echo "usage: backup-run <job|all>" >&2
-            echo "jobs: ${jobNames}" >&2
-            echo "Starts the scheduled backup unit of the job as its user and waits for it." >&2
-          }
-
-          job_info() {
-            user=""
-            units=()
-            dumps=()
-            case "$1" in
-              ${lib.concatMapStringsSep "\n" (j: ''
-                ${quote j.name})
-                  user=${quote j.user}
-                  units=${bashArray (timerUnits j)}
-                  dumps=${bashArray (lib.optional (j.job.db != null) "${j.job.db.type}-dump-${j.name}")}
-                  ;;'') jobs}
-              *) return 1 ;;
-            esac
-          }
-
-          run_job() {
-            local job=$1 uid start unit result lock status=0
-            job_info "$job" || die "unknown job '$job'"
-            # backup-restore holds the same lock while it puts the job's data back.
-            exec {lock}> "/run/lock/backup-$job.lock"
-            if ! flock -n "$lock"; then
-              echo "== $job: a backup-restore or another backup-run is running, nothing started" >&2
-              exec {lock}>&-
-              return 1
-            fi
-            uid=$(id -u "$user")
-            for unit in "''${units[@]}"; do
-              start=$(date +%s)
-              echo "== $job: running $unit.service as $user"
-              systemctl --user --machine="$user@.host" start --wait "$unit.service" || true
-              result=$(systemctl --user --machine="$user@.host" show --property=Result --value "$unit.service")
-
-              local matches=("_SYSTEMD_USER_UNIT=$unit.service") dump
-              for dump in "''${dumps[@]}"; do
-                matches+=("_SYSTEMD_USER_UNIT=$dump.service")
-              done
-              journalctl --no-pager --since "@$start" "_UID=$uid" "''${matches[@]}" || true
-
-              if [ "$result" = success ]; then
-                echo "== $job: $unit succeeded"
-              else
-                echo "== $job: $unit FAILED ($result)" >&2
-                status=1
-              fi
-            done
-            exec {lock}>&-
-            return "$status"
-          }
-
-          [ "$(id -u)" -eq 0 ] || die "run as root"
-          [ $# -eq 1 ] || {
-            usage
-            exit 2
-          }
-
-          if [ "$1" = all ]; then
-            failed=()
-            for job in ${jobNames}; do
-              run_job "$job" || failed+=("$job")
-            done
-            if [ "''${#failed[@]}" -gt 0 ]; then
-              die "failed: ''${failed[*]}"
-            fi
-          else
-            run_job "$1"
-          fi
-        '';
-      };
-
-      backupRestore = pkgs.writeShellApplication {
-        name = "backup-restore";
+      backup = pkgs.writeShellApplication {
+        name = "backup";
         runtimeInputs = [
           pkgs.coreutils
           pkgs.gzip
@@ -130,15 +42,17 @@ in
         ];
         text = ''
           die() {
-            echo "backup-restore: $*" >&2
+            echo "backup: $*" >&2
             exit 1
           }
 
           usage() {
-            echo "usage: backup-restore <job>[:<provider>] list" >&2
-            echo "       backup-restore <job>[:<provider>] extract <dir> [snapshot]" >&2
-            echo "       backup-restore <job>[:<provider>] restore [snapshot] [--only files|db] [--dry-run] [--yes]" >&2
+            echo "usage: backup run <job|all>" >&2
+            echo "       backup list <job>[:<provider>]" >&2
+            echo "       backup extract <job>[:<provider>] <dir> [snapshot]" >&2
+            echo "       backup restore <job>[:<provider>] [snapshot] [--only files|db] [--dry-run] [--yes]" >&2
             echo "jobs: ${jobNames}" >&2
+            echo "run starts the scheduled backup units of the job as its user and waits for them." >&2
             echo "Without :<provider>, list shows every provider and the others use the job's first." >&2
           }
 
@@ -150,6 +64,7 @@ in
             key=""
             paths=()
             services=()
+            dumps=()
             stop=()
             db_type=""
             dump=""
@@ -178,6 +93,7 @@ in
                     key=${quote (toString j.job.encryptionKey)}
                     paths=${bashArray j.job.paths}
                     services=${bashArray (timerUnits j)}
+                    dumps=${bashArray (lib.optional (j.job.db != null) "${j.job.db.type}-dump-${j.name}")}
                     stop=${bashArray (restoreStopContainers j.hm j.name j.job)}
                     db_type=${quote (if inst == null then "" else inst.type)}
                     dump=${quote (if inst == null then "" else inst.outputPath)}
@@ -196,18 +112,84 @@ in
             systemctl --user --machine="$user@.host" "$@"
           }
 
+          run_job() {
+            local job=$1 uid start unit result lock status=0
+            job_info "$job" || die "unknown job '$job'"
+            # backup restore holds the same lock while it puts the job's data back.
+            exec {lock}> "/run/lock/backup-$job.lock"
+            if ! flock -n "$lock"; then
+              echo "== $job: a backup restore or another backup run is running, nothing started" >&2
+              exec {lock}>&-
+              return 1
+            fi
+            uid=$(id -u "$user")
+            for unit in "''${services[@]}"; do
+              start=$(date +%s)
+              echo "== $job: running $unit.service as $user"
+              systemctl --user --machine="$user@.host" start --wait "$unit.service" || true
+              result=$(systemctl --user --machine="$user@.host" show --property=Result --value "$unit.service")
+
+              local matches=("_SYSTEMD_USER_UNIT=$unit.service") dump
+              for dump in "''${dumps[@]}"; do
+                matches+=("_SYSTEMD_USER_UNIT=$dump.service")
+              done
+              journalctl --no-pager --since "@$start" "_UID=$uid" "''${matches[@]}" || true
+
+              if [ "$result" = success ]; then
+                echo "== $job: $unit succeeded"
+              else
+                echo "== $job: $unit FAILED ($result)" >&2
+                status=1
+              fi
+            done
+            exec {lock}>&-
+            return "$status"
+          }
+
+          run_all() {
+            local job failed=()
+            if [ "$1" = all ]; then
+              for job in ${jobNames}; do
+                run_job "$job" || failed+=("$job")
+              done
+              if [ "''${#failed[@]}" -gt 0 ]; then
+                die "failed: ''${failed[*]}"
+              fi
+            else
+              run_job "$1"
+            fi
+          }
+
           [ "$(id -u)" -eq 0 ] || die "run as root"
           if [ $# -lt 2 ]; then
             usage
             exit 2
           fi
-          job=''${1%%:*}
-          provider=""
-          if [ "$job" != "$1" ]; then
-            provider=''${1#*:}
-          fi
-          cmd=$2
+          action=$1
+          target=$2
           shift 2
+
+          case "$action" in
+            run)
+              [ $# -eq 0 ] || {
+                usage
+                exit 2
+              }
+              run_all "$target"
+              exit 0
+              ;;
+            list | extract | restore) ;;
+            *)
+              usage
+              exit 2
+              ;;
+          esac
+
+          job=''${target%%:*}
+          provider=""
+          if [ "$job" != "$target" ]; then
+            provider=''${target#*:}
+          fi
           job_info "$job" || {
             usage
             die "unknown job '$job'"
@@ -240,7 +222,7 @@ in
           export RESTIC_CACHE_DIR=/var/cache/backup-restore/$job
           mkdir -p "$RESTIC_CACHE_DIR"
 
-          case "$cmd" in
+          case "$action" in
             list)
               if [ "$all_providers" = 1 ]; then
                 status=0
@@ -346,10 +328,10 @@ in
                 esac
               fi
 
-              # backup-run takes the same lock, so it cannot start a backup of this
+              # backup run takes the same lock, so it cannot start a backup of this
               # job while the data is being put back. It goes with this process.
               exec {lock}> "/run/lock/backup-$job.lock"
-              flock -n "$lock" || die "$job: a backup-run or another backup-restore is running"
+              flock -n "$lock" || die "$job: a backup run or another backup restore is running"
 
               uid=$(id -u "$user")
               stage=$(mktemp -d /var/tmp/backup-restore.XXXXXX)
@@ -359,7 +341,7 @@ in
                 local rc=$?
                 rm -rf "$stage"
                 if [ "$rc" -ne 0 ] && [ "$stopped" = 1 ]; then
-                  echo "backup-restore: FAILED. The services stay stopped; nothing was started again." >&2
+                  echo "backup restore: FAILED. The services stay stopped; nothing was started again." >&2
                   if [ "''${#resume[@]}" -gt 0 ]; then
                     echo "To start them once you have looked at it:" >&2
                     echo "  systemctl --user --machine=$user@.host start ''${resume[*]}" >&2
@@ -516,10 +498,6 @@ in
               fi
               ;;
 
-            *)
-              usage
-              exit 2
-              ;;
           esac
         '';
       };
@@ -527,8 +505,7 @@ in
     {
       config = lib.mkIf (jobs != [ ]) {
         environment.systemPackages = [
-          backupRun
-          backupRestore
+          backup
         ];
       };
     };

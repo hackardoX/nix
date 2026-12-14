@@ -34,7 +34,7 @@
 
   # Replays a dump made by mkPostgresDumpScript (pg_dumpall --clean). The psql
   # command, for example `podman exec -i <container> psql -U <user> -d postgres`,
-  # comes after the dump file, so the same script serves backup-restore and the
+  # comes after the dump file, so the same script serves backup restore and the
   # homelab/backup-restore-postgres check.
   #
   # A --clean dump of a whole cluster always produces a few errors, such as the

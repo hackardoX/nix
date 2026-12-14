@@ -26,8 +26,8 @@
     '';
 
   # Puts a dump made by mkSqliteDumpScript back in place of a live database. Used
-  # by backup-restore and run by the homelab/backup-restore-sqlite check.
-  # With --check it only reads the dump, so backup-restore can refuse a bad one
+  # by backup restore and run by the homelab/backup-restore-sqlite check.
+  # With --check it only reads the dump, so backup restore can refuse a bad one
   # before it stops anything.
   #
   # The old database goes to <safety-dir> first. A WAL or SHM file next to it is
