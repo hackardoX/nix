@@ -207,7 +207,7 @@
             }
             {
               # The dump covers the database. A raw copy in the snapshot could be
-              # torn, and backup-restore puts the database back from the dump
+              # torn, and backup restore puts the database back from the dump
               # only, so a file restore over it would lose the old one.
               assertion =
                 job.db == null

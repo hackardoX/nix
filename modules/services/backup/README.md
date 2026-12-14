@@ -134,24 +134,24 @@ A failed `backup-prune-<job>-<provider>` is not notified; check
 
 ## Commands (`backup-commands`)
 
-`flake.modules.nixos.backup-commands` puts two commands on the host. Both are
-generated from `services.backup.jobs` and the containers of each job's user, so
-a new job needs nothing. Run them as root.
+`flake.modules.nixos.backup-commands` puts one command, `backup`, on the host. It
+is generated from `services.backup.jobs` and the containers of each job's user,
+so a new job needs nothing. Run it as root.
 
 ```sh
-backup-run <job|all>
+backup run <job|all>
 ```
 
 Starts the job's scheduled backup unit as its user and waits for it. It is the
 same unit the timer starts, so the dump, the ntfy alerts and the sandbox are the
 same, and a manual run sends the same notifications. It prints the journal of the
 run and exits non-zero when the unit failed. It does not start while a
-`backup-restore` of the same job is running (both take a lock in `/run/lock`).
+`backup restore` of the same job is running (both take a lock in `/run/lock`).
 
 ```sh
-backup-restore <job>[:<provider>] list
-backup-restore <job>[:<provider>] extract <dir> [snapshot]
-backup-restore <job>[:<provider>] restore [snapshot] [--only files|db] [--dry-run] [--yes]
+backup list <job>[:<provider>]
+backup extract <job>[:<provider>] <dir> [snapshot]
+backup restore <job>[:<provider>] [snapshot] [--only files|db] [--dry-run] [--yes]
 ```
 
 - `<job>:<provider>` (for example `immich:proton-drive`) picks the provider's
@@ -173,7 +173,7 @@ backup-restore <job>[:<provider>] restore [snapshot] [--only files|db] [--dry-ru
    another. Takes the dump out of it and checks it: a SQLite dump must be a
    healthy database. Nothing is stopped yet, so a snapshot without a usable dump
    is refused here.
-2. Takes the job's lock (`/run/lock/backup-<job>.lock`), which `backup-run` also
+2. Takes the job's lock (`/run/lock/backup-<job>.lock`), which `backup run` also
    takes, and holds it until the end.
 3. Notes which of the units below are running, then stops the job's timer and
    refuses to go on if its backup is running or starting. The timer is given back
@@ -205,7 +205,7 @@ backup-restore <job>[:<provider>] restore [snapshot] [--only files|db] [--dry-ru
 If a step fails after the services were stopped, they stay stopped and the
 command prints how to start them.
 
-The lock covers `backup-run` and `backup-restore`. A backup unit that someone
+The lock covers `backup run` and `backup restore`. A backup unit that someone
 starts by hand with `systemctl` is not blocked, so do not start one during a
 restore.
 
