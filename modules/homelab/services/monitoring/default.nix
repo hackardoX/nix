@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   ...
 }:
 let
@@ -22,6 +23,7 @@ let
   prometheusPort = ports.prometheus;
   lokiPort = ports.loki;
   podmanExporterPort = ports.podman-exporter;
+  nodeExporterPort = ports.node-exporter;
   # Alloy's own UI and metrics. Nothing reaches it, so it is not published.
   alloyPort = 12345;
   # CrowdSec's metrics listener (security/crowdsec.nix). Loopback only.
@@ -50,13 +52,17 @@ let
         job_name = "crowdsec";
         static_configs = [ { targets = [ "127.0.0.1:${toString crowdsecMetricsPort}" ]; } ];
       }
+      {
+        # Host metrics. The dashboards select this job by name.
+        job_name = "node";
+        static_configs = [ { targets = [ "127.0.0.1:${toString nodeExporterPort}" ]; } ];
+      }
     ];
   };
 
   # The podman exporter only sees this user's containers (each service runs
   # under its own user), so the container rules cover the monitoring stack.
-  # Host disk space is not covered here: there is no node exporter, and Beszel
-  # alerts on it.
+  # Host disk space is not covered here: Beszel alerts on it.
   alertRules = {
     groups = [
       {
@@ -120,6 +126,27 @@ let
     ];
   };
 
+  # Defined in dashboards.nix. Grafana reads the files from this directory; one
+  # file per dashboard is mounted into it (see the grafana container).
+  dashboards = config.flake.lib.monitoring.dashboards;
+  dashboardsDir = "/etc/grafana/dashboards";
+
+  dashboardsProviderConfig = {
+    apiVersion = 1;
+    providers = [
+      {
+        name = "homelab";
+        folder = "Homelab";
+        type = "file";
+        # The files are the source of truth: a rename or removal in Nix removes
+        # the dashboard, and edits made in the UI cannot be saved over them.
+        disableDeletion = false;
+        allowUiUpdates = false;
+        options.path = dashboardsDir;
+      }
+    ];
+  };
+
   lokiConfig = {
     auth_enabled = false;
     server.http_listen_port = lokiPort;
@@ -154,27 +181,49 @@ let
     };
   };
 
-  # Container logs reach the journal through podman's journald log driver,
-  # which tags each entry with CONTAINER_NAME. The entries of the host's own
-  # units have no such field and are dropped.
+  # The whole journal goes to Loki. Container logs reach it through podman's
+  # journald log driver, which tags each entry with CONTAINER_NAME; everything
+  # else (Caddy, Authelia, CrowdSec, sshd, the kernel, ...) comes from the
+  # host's own units.
   alloyConfig = ''
     logging {
       level  = "info"
       format = "logfmt"
     }
 
-    loki.relabel "containers" {
+    loki.relabel "journal" {
       forward_to = []
 
       rule {
         source_labels = ["__journal_container_name"]
-        regex         = ".+"
-        action        = "keep"
+        target_label  = "container"
       }
 
+      // A container entry has no `unit`: its _SYSTEMD_UNIT is its user's
+      // manager (user@<uid>.service), which says nothing about the container.
       rule {
-        source_labels = ["__journal_container_name"]
-        target_label  = "container"
+        source_labels = ["__journal_container_name", "__journal__systemd_unit"]
+        regex         = ";(.+)"
+        target_label  = "unit"
+        replacement   = "$1"
+      }
+
+      // Entries that belong to no unit at all (the kernel) fall back to their
+      // syslog identifier.
+      rule {
+        source_labels = ["__journal_container_name", "__journal__systemd_unit", "__journal_syslog_identifier"]
+        regex         = ";;(.+)"
+        target_label  = "unit"
+        replacement   = "$1"
+      }
+
+      // A login session gets a unit of its own. One stream per session would
+      // grow the label set without bound.
+      rule {
+        source_labels = ["unit"]
+        regex         = "session-[0-9]+\\.scope"
+        target_label  = "unit"
+        replacement   = "session.scope"
       }
 
       rule {
@@ -185,14 +234,16 @@ let
       // Each service user runs its own podman: the Dawarich and Homepage users both run
       // homelab-beszel-agent, so the container name alone does not tell their logs apart.
       rule {
-        source_labels = ["__journal__uid"]
+        source_labels = ["__journal_container_name", "__journal__uid"]
+        regex         = ".+;(.+)"
         target_label  = "service_uid"
+        replacement   = "$1"
       }
     }
 
-    loki.source.journal "containers" {
+    loki.source.journal "journal" {
       forward_to    = [loki.write.default.receiver]
-      relabel_rules = loki.relabel.containers.rules
+      relabel_rules = loki.relabel.journal.rules
       path          = "/var/log/journal"
     }
 
@@ -353,6 +404,27 @@ in
         reverse_proxy 127.0.0.1:${toString grafanaPort}
       '';
     };
+
+    # Caddy's request log, as JSON on stdout: it lands in the journal, and from
+    # there in Loki. The file logger in reverse-proxy feeds CrowdSec and is not
+    # readable by Alloy (the monitoring user is not in the caddy group).
+    services.caddy.globalConfig = lib.mkAfter ''
+      log access-journal {
+        include http.log.access
+        output stdout
+        format json
+      }
+    '';
+
+    # Host metrics, on loopback: Prometheus reaches it through the pasta
+    # forward of the prometheus container.
+    services.prometheus.exporters.node = {
+      enable = true;
+      listenAddress = "127.0.0.1";
+      port = nodeExporterPort;
+      # The overview dashboard shows the failed units.
+      enabledCollectors = [ "systemd" ];
+    };
   };
 
   flake.modules.homeManager.homelab-monitoring =
@@ -361,6 +433,10 @@ in
       prometheusConfigFile = pkgs.writeText "prometheus.yml" (builtins.toJSON prometheusConfig);
       alertRulesFile = pkgs.writeText "alert-rules.yml" (builtins.toJSON alertRules);
       datasourcesConfigFile = pkgs.writeText "datasources.yml" (builtins.toJSON datasourcesConfig);
+      dashboardsProviderFile = pkgs.writeText "dashboards.yml" (builtins.toJSON dashboardsProviderConfig);
+      dashboardFiles = lib.mapAttrs (
+        name: dashboard: pkgs.writeText "${name}.json" (builtins.toJSON dashboard)
+      ) dashboards;
       lokiConfigFile = pkgs.writeText "loki.yml" (builtins.toJSON lokiConfig);
       alloyConfigFile = pkgs.writeText "config.alloy" alloyConfig;
 
@@ -403,7 +479,9 @@ in
         image = "docker.io/prom/prometheus:v3.17.0";
         autoStart = true;
         userNS = "keep-id:uid=65534,gid=65534";
-        network = [ "pasta:-T,${toString podmanExporterPort},-T,${toString crowdsecMetricsPort}" ];
+        network = [
+          "pasta:-T,${toString podmanExporterPort},-T,${toString crowdsecMetricsPort},-T,${toString nodeExporterPort}"
+        ];
         ports = [ "127.0.0.1:${toString prometheusPort}:9090" ];
 
         environment.TZ = osConfig.time.timeZone;
@@ -467,7 +545,7 @@ in
       };
 
       services.podman.containers.grafana = {
-        image = "docker.io/grafana/grafana:13.3.2";
+        image = "docker.io/grafana/grafana:13.4.0";
         autoStart = true;
         userNS = "keep-id:uid=472,gid=0";
         network = [ "pasta:-T,${toString prometheusPort},-T,${toString lokiPort}" ];
@@ -476,7 +554,10 @@ in
         volumes = [
           "${monitoringAppDir}/grafana/data:/var/lib/grafana"
           "${datasourcesConfigFile}:/etc/grafana/provisioning/datasources/datasources.yml:ro"
-        ];
+          "${dashboardsProviderFile}:/etc/grafana/provisioning/dashboards/dashboards.yml:ro"
+        ]
+        # One mount per file: a symlink farm would not resolve in the container.
+        ++ lib.mapAttrsToList (name: file: "${file}:${dashboardsDir}/${name}.json:ro") dashboardFiles;
 
         environment = {
           TZ = osConfig.time.timeZone;
@@ -540,7 +621,7 @@ in
       };
 
       services.podman.containers.alloy = {
-        image = "docker.io/grafana/alloy:v1.22.1";
+        image = "docker.io/grafana/alloy:v1.23.0";
         autoStart = true;
         userNS = "keep-id:uid=0,gid=0";
         network = [ "pasta:-T,${toString lokiPort}" ];
