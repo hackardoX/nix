@@ -621,7 +621,7 @@ in
       };
 
       services.podman.containers.alloy = {
-        image = "docker.io/grafana/alloy:v1.22.1";
+        image = "docker.io/grafana/alloy:v1.23.0";
         autoStart = true;
         userNS = "keep-id:uid=0,gid=0";
         network = [ "pasta:-T,${toString lokiPort}" ];
