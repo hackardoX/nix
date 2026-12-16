@@ -208,7 +208,7 @@ in
         services.podman.networks.dawarich.driver = "bridge";
 
         services.podman.containers.dawarich-db = {
-          image = "docker.io/imresamu/postgis:17-3.6-alpine@sha256:dc4d25789608f0b46067879006b4cdb6416cd7c725fb1f3abaef90585b381011";
+          image = "docker.io/imresamu/postgis:17-3.6-alpine@sha256:f8934be4ce833f1dc6071545cf9e8571704e4cf9aec87cf654cb7bb918cf7fa3";
           autoStart = true;
           userNS = "keep-id:uid=999,gid=999";
           dropCapabilities = [ "ALL" ];
