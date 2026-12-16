@@ -400,7 +400,7 @@ in
       services.podman.enable = true;
 
       services.podman.containers.prometheus = {
-        image = "docker.io/prom/prometheus:v3.16.0";
+        image = "docker.io/prom/prometheus:v3.17.0";
         autoStart = true;
         userNS = "keep-id:uid=65534,gid=65534";
         network = [ "pasta:-T,${toString podmanExporterPort},-T,${toString crowdsecMetricsPort}" ];
