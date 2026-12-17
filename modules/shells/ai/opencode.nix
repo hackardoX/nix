@@ -3,14 +3,13 @@
   flake.modules.homeManager.opencode =
     { pkgs, ... }:
     {
-      # Plain host OpenCode, a private server: a bare `opencode2` would attach to a running nono
-      # service (opencode-nono) and run its tools in that sandbox. The sandboxed ones are
-      # opencode-nono (nono) and opencode-sandboxing (Lima, workmux-sandbox.nix).
+      # Plain host OpenCode, a private server. The sandboxed one is opencode-sandboxing (Lima,
+      # workmux-sandbox.nix).
       home.shellAliases.opencode = "opencode2 --standalone";
 
-      # Read by the plugin from ~/.config/opencode (also in the sandbox, which can read it).
-      # "ghostty" sends OSC 9 through the tty, which zellij forwards to Ghostty; the default
-      # osascript popup would depend on the sandbox allowing it.
+      # Read by the plugin from ~/.config/opencode (the Lima VM gets a copy). "ghostty" sends
+      # OSC 9 through the tty, which zellij forwards to Ghostty, instead of the default osascript
+      # popup.
       xdg.configFile."opencode/opencode-notifier.json".text = builtins.toJSON {
         notificationSystem = "ghostty";
         suppressGhosttySound = true;
@@ -118,8 +117,8 @@
           ];
           # Hard deny, applied after agent rules and saved approvals, and
           # not overridable by project config. `git push` is not listed: it
-          # falls through to the global shell ask (unsandboxed), the sandbox
-          # relaxes that to allow, and the git broker asks for each push.
+          # falls through to the global shell ask; the Lima VM relaxes that to
+          # allow, so push only when the user asks.
           policies = [
             {
               action = "tool.use";
