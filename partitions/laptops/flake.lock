@@ -220,6 +220,22 @@
         "type": "github"
       }
     },
+    "ponytail": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797270297,
+        "narHash": "sha256-HEOaEVuNmyjMYNSpZwHJxjfgYRbBqvaqqzYOs4zl7g8=",
+        "owner": "DietrichGebert",
+        "repo": "ponytail",
+        "rev": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+        "type": "github"
+      },
+      "original": {
+        "owner": "DietrichGebert",
+        "repo": "ponytail",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "atuin-ai-server": "atuin-ai-server",
@@ -230,6 +246,7 @@
         "llm-agents": "llm-agents",
         "nix-homebrew": "nix-homebrew",
         "nix-rosetta-builder": "nix-rosetta-builder",
+        "ponytail": "ponytail",
         "superpowers": "superpowers",
         "systems": "systems_2"
       }

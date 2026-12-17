@@ -29,6 +29,7 @@
       nono
       opencode
       podman
+      ponytail
       starship
       superpowers
       tuicr
