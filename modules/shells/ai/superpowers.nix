@@ -1,7 +1,7 @@
 { inputs, ... }:
 {
   flake.modules.homeManager.superpowers =
-    hmArgs@{ lib, options, ... }:
+    hmArgs@{ lib, ... }:
     let
       claudeCode = hmArgs.config.programs.claude-code;
       skillsRoot = "${inputs.superpowers}/skills";
@@ -32,18 +32,6 @@
           programs.claude-code.skills = skills;
           xdg.stateFile."claude-code/CLAUDE.md".text = instructions "using-git-worktrees";
         })
-        # optional integration: the sandbox uses its own CLAUDE_CONFIG_DIR, so it needs its own links
-        (lib.optionalAttrs (options.programs ? nono) (
-          lib.mkIf claudeCode.enable {
-            xdg.stateFile = lib.mapAttrs' (
-              name: source:
-              lib.nameValuePair "claude-code-sandbox/skills/${name}" {
-                inherit source;
-                recursive = true;
-              }
-            ) skills;
-          }
-        ))
       ];
     };
 }
