@@ -10,7 +10,7 @@ let
   hosts = config.flake.meta.reverse-proxy.hosts;
   reverseProxyPort = config.flake.meta.reverse-proxy.ports.reactive-resume;
 
-  reactiveResumeImage = "amruthpillai/reactive-resume:v6.1.2@sha256:ffc7537f113a2283de72d5d8f5f6a108b918d68bf647a27b620ebcd55a0167ba";
+  reactiveResumeImage = "amruthpillai/reactive-resume:v6.1.3@sha256:70a8d99ae3180c737d5745b65d620bdeb5e25aa08da8cfb7800d87bc8a8d2ce1";
   reactiveResumePort = 3000;
   reactiveResumeDbName = "rxresume";
   reactiveResumeDbUser = "rxresume";
@@ -183,7 +183,7 @@ in
         services.podman.networks.reactive-resume.driver = "bridge";
 
         services.podman.containers.reactive-resume-db = {
-          image = "docker.io/library/postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e";
+          image = "docker.io/library/postgres:19.0@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553";
           autoStart = true;
           userNS = "keep-id:uid=999,gid=999";
           dropCapabilities = [ "ALL" ];
