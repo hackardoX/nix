@@ -1,7 +1,6 @@
 {
   # Local clones the agents may consult as references. They are never cloned
-  # or fetched. The sandbox reads them through its trusted roots (sandbox/default.nix),
-  # so they need no grant of their own.
+  # or fetched. The Lima VM mounts only the current repository, so they resolve on the host only.
   flake.modules.homeManager.work.programs.opencode.settings.references = {
     nix = {
       path = "~/GitHub/nix";

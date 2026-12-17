@@ -1,6 +1,6 @@
 {
   flake.modules.homeManager.mcp-openviking =
-    hmArgs@{ lib, options, ... }:
+    hmArgs@{ lib, ... }:
     let
       baseUrl = "https://openviking.protontech.ch";
       secretPath = hmArgs.config.sops.secrets."ai/openviking_api_key".path;
@@ -53,9 +53,7 @@
             ];
           };
 
-          # The shell reads the sops file at login. The sandbox gets the same var
-          # from programs.nono.env. A long-lived OpenCode service started before
-          # this (or outside a login shell) needs `opencode2 service stop` (launchd restarts it).
+          # The shell reads the sops file at login.
           home.sessionVariables = {
             OPENVIKING_API_KEY = "$(cat ${secretPath})";
             OPENVIKING_URL = baseUrl;
@@ -75,14 +73,6 @@
             "claude-code/CLAUDE.md".text = claudeInstructions;
           };
         }
-        (lib.optionalAttrs (options.programs ? nono) {
-          programs.nono = {
-            env = {
-              OPENVIKING_API_KEY = hmArgs.config.sops.placeholder."ai/openviking_api_key";
-              OPENVIKING_URL = baseUrl;
-            };
-          };
-        })
       ];
     };
 }

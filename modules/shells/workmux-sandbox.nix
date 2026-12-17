@@ -1,4 +1,4 @@
-# Runs workmux agent panes in a Lima VM (one VM per repository) instead of nono.
+# Runs workmux agent panes in a Lima VM (one VM per repository).
 # Not verified at runtime: see "workmux sandbox (Lima)" in ai/WORKFLOW.md.
 {
   config,
@@ -17,7 +17,7 @@
       guestDir = "${workmuxState}/guest";
       # OPENCODE_CONFIG_DIR of the guest. It replaces ~/.config/opencode, so everything OpenCode
       # reads from there is copied in by the activation script. Writable, because OpenCode writes
-      # next to its config (service.json).
+      # next to its config.
       guestOpencodeConfig = "${workmuxState}/guest-opencode";
       # Mounted over the guest's ~/.local/share/opencode instead of the host's, which holds the
       # session database. The activation script copies the legacy provider logins (auth.json) in.
@@ -246,7 +246,7 @@
       );
 
       # Secrets that the host shell exports at login (home.sessionVariables, read from sops). They are
-      # passed by name, so no value reaches the Nix store. The nono sessions get the same ones.
+      # passed by name, so no value reaches the Nix store.
       hostVars = hmArgs.config.home.sessionVariables;
       secretVars = lib.filter (n: hostVars ? ${n}) [
         "OPENVIKING_API_KEY"
@@ -255,7 +255,7 @@
         "GITLAB_HOST"
       ];
 
-      # The restricted agent tokens (what the nono broker used) reach the VM under their own names.
+      # The restricted agent tokens reach the VM under their own names.
       # The shell already exports the personal tokens as GH_TOKEN, GITHUB_TOKEN and GITLAB_TOKEN;
       # those stay on the host. The gh and glab wrappers in the guest map these two onto them.
       agentTokens = lib.filterAttrs (_: secret: hmArgs.config.sops.secrets ? ${secret}) {
