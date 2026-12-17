@@ -128,7 +128,7 @@
         description = ''
           Executable that starts OpenCode for the current directory: attached to
           the sandboxed shared service inside `trustedRoots`, in a per-session
-          standalone sandbox outside them. Panes and the `opencode` alias run it.
+          standalone sandbox outside them. The `opencode-nono` alias runs it.
         '';
       };
 

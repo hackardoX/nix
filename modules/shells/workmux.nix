@@ -3,8 +3,6 @@
   flake.modules.homeManager.workmux =
     hmArgs@{ lib, pkgs, ... }:
     let
-      sandboxedOpencode = hmArgs.config.programs.nono.harnesses ? opencode;
-
       workmux =
         inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.workmux.overrideAttrs
           (old: {
@@ -40,10 +38,18 @@
       '';
     in
     {
-      home.packages = [
-        workmux
-      ]
-      ++ lib.optional sandboxedOpencode hmArgs.config.programs.nono.opencodeClient;
+      imports = [
+        {
+          # Other modules add to the generated config (workmux-sandbox.nix).
+          options.programs.workmux.settings = lib.mkOption {
+            inherit (pkgs.formats.yaml { }) type;
+            default = { };
+            description = "Contents of ~/.config/workmux/config.yaml.";
+          };
+        }
+      ];
+
+      home.packages = [ workmux ];
       home.shellAliases.wm = "workmux";
 
       programs.git.ignores = [
@@ -114,31 +120,27 @@
         };
       };
 
+      programs.workmux.settings = {
+        # Without the sandbox module (workmux-sandbox.nix) panes run OpenCode on the host.
+        agent = lib.mkDefault "opencode2";
+        base_branch = "auto";
+        merge_strategy = "rebase";
+        nerdfont = true;
+        worktree_dir = "${hmArgs.config.xdg.stateHome}/workmux/worktrees/{project}";
+        panes = [
+          {
+            command = "<agent>";
+            focus = true;
+          }
+        ];
+        # post_create = [
+        #   ''git ls-files -z -- ':(glob)**/.envrc' | while IFS= read -r -d "" f; do direnv allow "$f" && direnv exec "$(dirname "$f")" true; done''
+        # ];
+      };
+
       xdg.configFile."workmux/config.yaml".source =
         (pkgs.formats.yaml { }).generate "workmux-config.yaml"
-          {
-            agent = if sandboxedOpencode then "opencode-sandboxed" else "opencode2";
-            base_branch = "auto";
-            merge_strategy = "rebase";
-            nerdfont = true;
-            worktree_dir = "${hmArgs.config.xdg.stateHome}/workmux/worktrees/{project}";
-            panes = [
-              {
-                command = "<agent>";
-                focus = true;
-              }
-            ];
-            # post_create = [
-            #   ''git ls-files -z -- ':(glob)**/.envrc' | while IFS= read -r -d "" f; do direnv allow "$f" && direnv exec "$(dirname "$f")" true; done''
-            # ];
-            agents = lib.optionalAttrs sandboxedOpencode {
-              opencode-sandboxed = {
-                type = "opencode";
-                # Attaches to the sandboxed shared service (standalone sandbox outside the trusted roots).
-                command = "${hmArgs.config.home.profileDirectory}/bin/opencode-client";
-              };
-            };
-          };
+          hmArgs.config.programs.workmux.settings;
 
       xdg.configFile."opencode/plugins/workmux-status" = {
         enable = hmArgs.config.programs.opencode.enable;
