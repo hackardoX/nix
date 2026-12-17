@@ -432,10 +432,7 @@
         };
 
         xdg.stateFile."opencode/plan/.keep".text = "";
-        home.shellAliases = {
-          opencode = "${client}/bin/opencode-client";
-          opencode-unsandboxed = "opencode2 --standalone";
-        };
+        home.shellAliases.opencode-nono = "${client}/bin/opencode-client";
       };
     };
 }

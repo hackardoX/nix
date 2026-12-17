@@ -10,7 +10,7 @@ Logs show symptoms; `nono why` against the harness's exported profile is the ora
 ## Steps
 
 1. **Harness.** Use the argument if given. Without one, run `bash scripts/scan-denials.sh --list` and handle every listed harness.
-2. **Scan.** `bash scripts/scan-denials.sh [--days N] <harness> [extra log paths]` prints one line per distinct signature: count, first seen, last seen (counts include retries: read them as frequency). Lines starting `UNREADABLE` or `MISSING` are evidence gaps. Report them and never conclude "no errors" from them. A sandboxed session cannot read other harnesses' state dirs or the macOS unified log (Seatbelt denials): ask the user to rerun from `opencode-unsandboxed` or a plain terminal, or to pass a log path.
+2. **Scan.** `bash scripts/scan-denials.sh [--days N] <harness> [extra log paths]` prints one line per distinct signature: count, first seen, last seen (counts include retries: read them as frequency). Lines starting `UNREADABLE` or `MISSING` are evidence gaps. Report them and never conclude "no errors" from them. A sandboxed session cannot read other harnesses' state dirs or the macOS unified log (Seatbelt denials): ask the user to rerun from `opencode` (plain host OpenCode) or a plain terminal, or to pass a log path.
 3. **Verify each path, command or host signature.**
    `nono-profile-<harness> > $TMPDIR/<harness>.json`, then
    `nono why --profile $TMPDIR/<harness>.json --allow <root> ... --workdir <launch dir> --path <P> --op read|write|readwrite --json`

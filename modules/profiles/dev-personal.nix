@@ -24,6 +24,7 @@
       podman
       starship
       workmux
+      workmux-sandbox
     ];
   };
 }
