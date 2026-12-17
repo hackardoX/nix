@@ -19,7 +19,6 @@
       lang-xml
       lazygit
       nixvim
-      nono
       opencode
       podman
       starship
