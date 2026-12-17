@@ -32,6 +32,10 @@
       url = "github:cpick/nix-rosetta-builder";
       inputs.nixpkgs.follows = "";
     };
+    ponytail = {
+      url = "github:DietrichGebert/ponytail";
+      flake = false;
+    };
     superpowers = {
       url = "github:obra/superpowers";
       flake = false;
