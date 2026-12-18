@@ -1,6 +1,6 @@
 {
   # gh CLI for agent use. On the host gh uses the user's own token (from forges/github.nix
-  # session vars); in the Lima VM (workmux-sandbox.nix) a wrapper maps the restricted
+  # session vars); in the Lima VM (workmux/sandbox.nix) a wrapper maps the restricted
   # AGENT_GITHUB_TOKEN onto GH_TOKEN. No argv policy either way: the instructions below
   # and the shell permission asks are the only limits.
   flake.modules.homeManager.github-cli =

@@ -1,6 +1,6 @@
 {
   # glab CLI for agent use. On the host glab uses the user's own token; in the Lima VM
-  # (workmux-sandbox.nix) a wrapper maps the restricted AGENT_GITLAB_TOKEN onto GITLAB_TOKEN.
+  # (workmux/sandbox.nix) a wrapper maps the restricted AGENT_GITLAB_TOKEN onto GITLAB_TOKEN.
   # No argv policy either way: the instructions below and the shell permission asks are the
   # only limits.
   flake.modules.homeManager.gitlab-cli =
