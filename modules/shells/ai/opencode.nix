@@ -3,10 +3,6 @@
   flake.modules.homeManager.opencode =
     { pkgs, ... }:
     {
-      # Plain host OpenCode, a private server. The sandboxed one is opencode-sandboxing (Lima,
-      # workmux-sandbox.nix).
-      home.shellAliases.opencode = "opencode2 --standalone";
-
       # Read by the plugin from ~/.config/opencode (the Lima VM gets a copy). "ghostty" sends
       # OSC 9 through the tty, which zellij forwards to Ghostty, instead of the default osascript
       # popup.

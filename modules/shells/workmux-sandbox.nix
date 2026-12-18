@@ -55,50 +55,6 @@
         mv "$out.tmp" "$out"
       '';
 
-      # The project's environment (a devenv shell, `use flake`) comes from its `.envrc`, which direnv
-      # evaluates when the agent starts (`agentStart`). Not workmux's `toolchain`: that only knows
-      # `flake.nix` and `devbox.json` and wraps the agent in `nix develop` / `devbox run`, so it would
-      # skip the devenv projects and ignore `.envrc`. direnv reads its config from DIRENV_CONFIG
-      # (`sandbox.env`): this dir, which the VM mounts like the other guest files.
-      guestDirenvToml = pkgs.writeText "workmux-guest-direnv.toml" ''
-        [global]
-        # Status lines ("loading", the env diff) stay out of the pane; errors and the build output
-        # of the .envrc itself still show.
-        log_format = "-"
-
-        [whitelist]
-        # The VM is the boundary and the agent can run anything in it anyway, so every .envrc under
-        # the mounted checkouts counts as allowed. The VM's own home is not under this prefix.
-        prefix = [ "${hmArgs.config.home.homeDirectory}" ]
-      '';
-      guestDirenvrc = pkgs.writeText "workmux-guest-direnvrc" ''
-        # nix-direnv, as on the host (programs.direnv.nix-direnv). The provisioning builds it.
-        if [ -f "$HOME/.local/share/workmux-tools/nix-direnv/share/nix-direnv/direnvrc" ]; then
-          source "$HOME/.local/share/workmux-tools/nix-direnv/share/nix-direnv/direnvrc"
-        fi
-
-        # The checkout is shared with the macOS host, whose direnv keeps its own profiles in .direnv
-        # there. The VM keeps its profiles in its home instead, named after the directory.
-        direnv_layout_dir() {
-          printf '%s\n' "$HOME/.cache/direnv/layouts/$(printf '%s' "$PWD" | sha1sum | cut -d' ' -f1)"
-        }
-      '';
-      # The agent command in the VM. direnv's environment goes into this process, so the agent and
-      # every command it runs have the project's tools. That is the environment of this pane's
-      # directory, so OpenCode runs standalone: its shared service would keep the environment (and the
-      # DEVENV_ROOT) of whichever pane started it, for every other worktree.
-      agentStart = pkgs.writeText "workmux-guest-agent-start" ''
-        #!/bin/bash
-        if command -v direnv >/dev/null 2>&1; then
-          if exports=$(direnv export bash); then
-            eval "$exports"
-          else
-            echo "workmux-sandbox: direnv failed, starting without the project environment" >&2
-          fi
-        fi
-        exec "$HOME/.local/bin/opencode2" --standalone "$@"
-      '';
-
       guestGitconfig = pkgs.writeText "workmux-guest-gitconfig" ''
         [user]
           signingkey = ${guestDir}/git_signature.pub
@@ -283,16 +239,22 @@
       llmAgentsRef = "github:numtide/llm-agents.nix/${inputs.llm-agents.rev}";
 
       # Runs once, as the user, after workmux's own provisioning. workmux installs Nix only for
-      # flake.nix or devbox.json projects, and `toolchain` is off, so it is installed here (same
-      # installer call as workmux's).
+      # projects it detects a toolchain in, so it is installed here too (same installer call as
+      # workmux's), together with the pinned devenv that its devenv toolchain runs.
       provision = ''
         set -eux
-        if ! command -v nix >/dev/null 2>&1; then
-          curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix | \
-            sudo sh -s -- install linux --init none --no-confirm
-          sudo chown -R "$(id -u):$(id -g)" /nix
-        fi
+        # Testing: left to workmux's toolchain, which installs Nix for projects it detects one in.
+        # if ! command -v nix >/dev/null 2>&1; then
+        #   curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix | \
+        #     sudo sh -s -- install linux --init none --no-confirm
+        #   sudo chown -R "$(id -u):$(id -g)" /nix
+        # fi
         . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
+
+        # Determinate's nix.conf trusts two post-quantum FlakeHub keys (cache.flakehub.com-11 and
+        # -12). Upstream Nix, which devenv embeds, rejects them ("public key is not valid") and
+        # `devenv shell` fails; Determinate's own nix does not need them to work here.
+        sudo sed -i -E 's/ cache\.flakehub\.com-1[12]:[^ ]+//g' /etc/nix/nix.conf
 
         mkdir -p "$HOME/.local/bin" "$HOME/.local/share/workmux-tools"
         # ~/.local/bin comes before /usr/bin on the PATH workmux gives the agent, so the git here
@@ -319,9 +281,6 @@
         install_tool opencode2 ${llmAgentsRef}#opencode2
         # npx runs the Slack MCP server.
         install_tool nodejs ${nixpkgsRef}#nodejs node npm npx
-        # direnv and nix-direnv, as on the host: guest/agent-start loads the project's .envrc.
-        install_tool direnv ${nixpkgsRef}#direnv
-        build_tool nix-direnv ${nixpkgsRef}#nix-direnv
 
         # gh and glab read the restricted agent tokens that the host passes as AGENT_*_TOKEN. The
         # wrappers map them onto the names the tools read, so GH_TOKEN and GITLAB_TOKEN exist only
@@ -338,12 +297,17 @@
         [ -z "$AGENT_GITLAB_TOKEN" ] || export GITLAB_TOKEN="$AGENT_GITLAB_TOKEN"
         exec "$HOME/.local/share/workmux-tools/glab/bin/glab" "$@"
         EOF
-        chmod +x "$HOME/.local/bin/gh" "$HOME/.local/bin/glab"
+        # The package only ships opencode2. The workmux agent runs `opencode`, standalone.
+        cat > "$HOME/.local/bin/opencode" <<'EOF'
+        #!/bin/sh
+        exec "$HOME/.local/bin/opencode2" --standalone "$@"
+        EOF
+        chmod +x "$HOME/.local/bin/gh" "$HOME/.local/bin/glab" "$HOME/.local/bin/opencode"
 
         # OPENCODE_DB points here: a database per VM, never shared with the host or another VM.
         sudo install -d -o "$(id -u)" -g "$(id -g)" /var/lib/opencode
 
-        # The OpenAI login that the launcher (opencode-sandboxing) staged for this launch. It goes
+        # The OpenAI login that the launcher (opencode-sandbox) staged for this launch. It goes
         # into the database this VM will use, and the file is removed either way. A failure must not
         # stop the provisioning: sign in with /connect instead.
         seed="$HOME/.local/share/opencode/openai-seed.json"
@@ -367,7 +331,7 @@
       # ends. For that time a VM can read it, also one that already exists and never imports it.
       openaiSeed = "${guestOpencodeData}/openai-seed.json";
       launcher = pkgs.writeShellApplication {
-        name = "opencode-sandboxing";
+        name = "opencode-sandbox";
         text = ''
           seed=${openaiSeed}
           trap 'rm -f "$seed" "$seed.tmp"' EXIT
@@ -414,16 +378,17 @@
           };
 
       programs.workmux.settings = {
-        agent = "opencode-sandboxing";
-        agents.opencode-sandboxing = {
-          # `type` makes workmux treat the wrapper script like OpenCode (prompt flag, status).
-          type = "opencode";
-          command = "${guestDir}/agent-start";
-        };
+        # The toolchain below wraps the agent in `devenv shell` or `nix develop` per pane, so
+        # OpenCode must run standalone (the `opencode` wrapper in the provisioning): its shared
+        # service would keep the environment (and the DEVENV_ROOT) of whichever pane started it,
+        # for every other worktree.
+        agent = "opencode";
         sandbox = {
           enabled = true;
           backend = "lima";
-          toolchain = "off";
+          # devbox.json, devenv.nix (also in a parent directory, up to the checkout root), then
+          # flake.nix. Needs the workmux of PR raine/workmux#396 (see modules/shells/workmux.nix).
+          toolchain = "auto";
           # Names only: the values come from the environment workmux runs in.
           env_passthrough = [
             config.flake.meta.aiProviders.lumo.apiKeyEnv
@@ -432,7 +397,6 @@
           ++ lib.attrNames agentTokens;
           env = {
             GIT_CONFIG_GLOBAL = "${guestDir}/gitconfig";
-            DIRENV_CONFIG = "${guestDir}/direnv";
             OPENCODE_CONFIG_DIR = guestOpencodeConfig;
             OPENCODE_CONFIG = "${guestOpencodeConfig}/opencode.json";
             OPENCODE_CLI_CONFIG_CONTENT = cliSettings;
@@ -440,6 +404,9 @@
             # The notifier reads ~/.config/opencode/opencode-notifier.json, the read-only host mount
             # in the guest, where the file is a dangling link. This variable points it at the copy.
             OPENCODE_NOTIFIER_CONFIG_PATH = "${guestOpencodeConfig}/opencode-notifier.json";
+            # The guest Nix has only the default features, and `nix develop` on a flake that uses
+            # `|>` (this repo) fails without this one. Per process, so existing VMs get it too.
+            NIX_CONFIG = "extra-experimental-features = pipe-operators";
           }
           // lib.optionalAttrs (hostVars ? OPENVIKING_URL) { inherit (hostVars) OPENVIKING_URL; }
           // lib.optionalAttrs (hostAgentSocket != null) { SSH_AUTH_SOCK = guestAgentSocket; };
@@ -467,9 +434,6 @@
             run mkdir -p ${guestDir} ${guestOpencodeConfig} ${guestOpencodeData}
             run install -m 0644 ${guestGitconfig} ${guestDir}/gitconfig
             run install -m 0755 ${guestSignoffHook} ${guestDir}/signoff-hook
-            run install -m 0755 ${agentStart} ${guestDir}/agent-start
-            run install -D -m 0644 ${guestDirenvToml} ${guestDir}/direnv/direnv.toml
-            run install -D -m 0644 ${guestDirenvrc} ${guestDir}/direnv/direnvrc
             # The public signing key is a sops secret (a link to the decrypted file). sops-nix decrypts
             # in the background on macOS, so it can be missing on the first switch: switch again.
             run cp -fL ${hmArgs.config.home.homeDirectory}/.ssh/git_signature.pub ${guestDir}/git_signature.pub \
