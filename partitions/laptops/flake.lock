@@ -102,11 +102,11 @@
     "hex-homebrew-tap": {
       "flake": false,
       "locked": {
-        "lastModified": 1797715108,
-        "narHash": "sha256-txKqBoD+r1e8iO9duuHxXH0OuEpy3/a9SjzQGCP0sJE=",
+        "lastModified": 1797593190,
+        "narHash": "sha256-ssKn3u2/5dxYfGE1wscWkj0SVM8rghYkFYdK5WEZxdg=",
         "owner": "anomalyco",
         "repo": "homebrew-tap",
-        "rev": "c88d3db45791ce5e195d761071195f8715622412",
+        "rev": "8222cbc1ca21cf594152bd996874a876bd02b287",
         "type": "github"
       },
       "original": {
@@ -118,11 +118,11 @@
     "homebrew-cask": {
       "flake": false,
       "locked": {
-        "lastModified": 1797724088,
-        "narHash": "sha256-IteR/9WcsbnfhYv/iAtphnkU0r2PG+EKDuin2GuP9k8=",
+        "lastModified": 1797605720,
+        "narHash": "sha256-LZwI5VFis1TlVih1RkOQd1tO3G+gDDy4mtRVLiBa/rY=",
         "owner": "homebrew",
         "repo": "homebrew-cask",
-        "rev": "0b2e7a8c99d8567173ac02bf9ad92a5c2098d4cd",
+        "rev": "2acd064f176441f05e08b9ac030a164a6181680b",
         "type": "github"
       },
       "original": {
@@ -134,11 +134,11 @@
     "homebrew-core": {
       "flake": false,
       "locked": {
-        "lastModified": 1797731835,
-        "narHash": "sha256-XxpnjAMoJSwOJQz787LNYny8Zn1awA4m3aF+rdzTVtU=",
+        "lastModified": 1797607872,
+        "narHash": "sha256-imacijGmMq0iEUHzFZ+foXuIijekxL+eu0ltZM0d3bo=",
         "owner": "homebrew",
         "repo": "homebrew-core",
-        "rev": "ee1b6ac10460eb780509cf22beaa3d981d61e31e",
+        "rev": "df908c642bfd96b3557f051626da39643e1d8dc2",
         "type": "github"
       },
       "original": {
@@ -155,11 +155,11 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1797728593,
-        "narHash": "sha256-kHHmYj4Zt0u25P4jL5ZwsYSBvUQFMVfS9zR/v5HsY9I=",
+        "lastModified": 1797597011,
+        "narHash": "sha256-4sg7DfKQmSZuhx3QFCCiKb2En+0GtFQ7ZxTDH7EtRN8=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "b90c15c5034eda46c2d1d99953d4f565315df458",
+        "rev": "42cab1c1feb37d6cb2d29e65a0d8fc0138753202",
         "type": "github"
       },
       "original": {
@@ -301,11 +301,11 @@
     "workmux-devenv": {
       "flake": false,
       "locked": {
-        "lastModified": 1797503167,
-        "narHash": "sha256-N1cflI948YB85tsYRAYS9c4kLvieUjdARHWcsmhZwmA=",
+        "lastModified": 1797592465,
+        "narHash": "sha256-wy11S02ost5DdiCG9+EfSxNx0BHFfVcHgueInIA73Xw=",
         "owner": "hackardoX",
         "repo": "workmux",
-        "rev": "a8f620fcb13ef8a10051da50e06aeac73c2cbea8",
+        "rev": "ae42a5aed6e77f318b837ee0984b238484962c6d",
         "type": "github"
       },
       "original": {
