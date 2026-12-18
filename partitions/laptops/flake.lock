@@ -248,7 +248,8 @@
         "nix-rosetta-builder": "nix-rosetta-builder",
         "ponytail": "ponytail",
         "superpowers": "superpowers",
-        "systems": "systems_2"
+        "systems": "systems_2",
+        "workmux-devenv": "workmux-devenv"
       }
     },
     "superpowers": {
@@ -294,6 +295,23 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
+        "type": "github"
+      }
+    },
+    "workmux-devenv": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797503167,
+        "narHash": "sha256-N1cflI948YB85tsYRAYS9c4kLvieUjdARHWcsmhZwmA=",
+        "owner": "hackardoX",
+        "repo": "workmux",
+        "rev": "a8f620fcb13ef8a10051da50e06aeac73c2cbea8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hackardoX",
+        "ref": "sandbox/lima-devenv-toolchain",
+        "repo": "workmux",
         "type": "github"
       }
     }

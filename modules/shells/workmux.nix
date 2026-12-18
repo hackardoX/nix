@@ -5,7 +5,14 @@
     let
       workmux =
         inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.workmux.overrideAttrs
-          (old: {
+          (old: rec {
+            # PR raine/workmux#396, built from the fork's branch.
+            version = "0.1.288";
+            src = inputs.workmux-devenv;
+            cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
+              inherit src;
+              hash = "sha256-mVDhSw4Kfh0CVFhYpl9icEVz2c2BLK+Vb1/HGI1qEys=";
+            };
             # Skip the failing upstream test suite.
             postPatch = (old.postPatch or "") + ''
               substituteInPlace src/multiplexer/handshake.rs \
