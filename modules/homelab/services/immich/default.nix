@@ -234,6 +234,7 @@ in
           "d ${immichAppDir}/ml-dotcache 0750 ${immichUser} ${immichGroup} -"
           "d ${immichAppDir}/ml-config 0750 ${immichUser} ${immichGroup} -"
           "d ${immichAppDir}/config 0750 ${immichUser} ${immichGroup} -"
+          "d ${immichAppDir}/cache 0750 ${immichUser} ${immichGroup} -"
         ]
         ++
           lib.concatMap
@@ -274,7 +275,7 @@ in
         services.podman.networks.immich.driver = "bridge";
 
         services.podman.containers.immich-server = {
-          image = "ghcr.io/immich-app/immich-server:v3.4.3@sha256:28d427a66d98fd2812211fb596639eab213d3450472b458601cf8de8d2e81440";
+          image = "ghcr.io/immich-app/immich-server:v4.0.0@sha256:88829492f94adbfd74200408039fb0be870ebeff1c374976a55a8bfdc7f90ed0";
           autoStart = true;
           userNS = "keep-id:uid=1000,gid=1000";
           dropCapabilities = [ "ALL" ];
@@ -284,6 +285,7 @@ in
 
           volumes = [
             "${immichAppDir}/photos:/data"
+            "${immichAppDir}/cache:/cache"
             "/etc/localtime:/etc/localtime:ro"
             "${immichRuntimeConfigPath}:/config/immich.json:ro"
           ];
@@ -318,7 +320,7 @@ in
         };
 
         services.podman.containers.immich-machine-learning = {
-          image = "ghcr.io/immich-app/immich-machine-learning:v3.4.3@sha256:a8a8c972335745250e80b45d4bbaa5f011c3d66f17729f4ecb0ce9147d07525d";
+          image = "ghcr.io/immich-app/immich-machine-learning:v4.0.0@sha256:bf48002b2d1a0e0a63fd4c9d9f43e554fc92c3f488bcf11952f3efe33fb5ca87";
           autoStart = true;
           userNS = "keep-id:uid=1000,gid=1000";
           dropCapabilities = [ "ALL" ];
@@ -380,7 +382,9 @@ in
         };
 
         services.podman.containers.immich-db = {
-          image = "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23";
+          # The -upgrade image migrates the data directory to PG 19 on first
+          # start. Once done, switch to the plain 19-vectorchord1.5.0 image.
+          image = "ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade@sha256:7b4d976b9e08176b2f7263e3b22f1d0cb9407d71686bf1c58a79a1728156e26d";
           autoStart = true;
           userNS = "keep-id:uid=999,gid=999";
           dropCapabilities = [ "ALL" ];
