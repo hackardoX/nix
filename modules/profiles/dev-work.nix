@@ -33,7 +33,6 @@
       superpowers
       tuicr
       workmux
-      workmux-sandbox
     ];
   };
 }

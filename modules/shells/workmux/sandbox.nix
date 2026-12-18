@@ -7,7 +7,7 @@
   ...
 }:
 {
-  flake.modules.homeManager.workmux-sandbox =
+  flake.modules.homeManager.workmux =
     hmArgs@{ pkgs, ... }:
     let
       workmuxState = "${hmArgs.config.xdg.stateHome}/workmux";
@@ -387,8 +387,12 @@
           enabled = true;
           backend = "lima";
           # devbox.json, devenv.nix (also in a parent directory, up to the checkout root), then
-          # flake.nix. Needs the workmux of PR raine/workmux#396 (see modules/shells/workmux.nix).
+          # flake.nix. Needs the workmux of PR raine/workmux#396 (see modules/shells/workmux/default.nix).
           toolchain = "auto";
+          # Run on the host, in the project's own devenv shell, so the Mac `node_modules` is used
+          # and the VM never touches it (husky hooks and `pnpm <script>` both go through the shim).
+          # Global-only. The command runs outside the sandbox, as you.
+          host_commands = [ "pnpm" ];
           # Names only: the values come from the environment workmux runs in.
           env_passthrough = [
             config.flake.meta.aiProviders.lumo.apiKeyEnv
