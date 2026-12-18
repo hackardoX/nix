@@ -11,7 +11,7 @@
             src = inputs.workmux-devenv;
             cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
               inherit src;
-              hash = "sha256-mVDhSw4Kfh0CVFhYpl9icEVz2c2BLK+Vb1/HGI1qEys=";
+              hash = "sha256-ICKSurdWf7MwZ07Pv56+5hxH8dXHkUNAXeGUToKPHrQ=";
             };
             # Skip the failing upstream test suite.
             postPatch = (old.postPatch or "") + ''
