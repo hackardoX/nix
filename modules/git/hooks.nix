@@ -5,7 +5,10 @@
   perSystem =
     { config, ... }:
     {
-      make-shells.default.shellHook = config.pre-commit.installationScript;
+      make-shells.default = {
+        packages = [ config.pre-commit.settings.package ];
+        shellHook = config.pre-commit.installationScript;
+      };
       pre-commit.check.enable = true;
     };
 }
