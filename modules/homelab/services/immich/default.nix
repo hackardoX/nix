@@ -384,7 +384,7 @@ in
         services.podman.containers.immich-db = {
           # The -upgrade image migrates the data directory to PG 19 on first
           # start. Once done, switch to the plain 19-vectorchord1.5.0 image.
-          image = "ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade@sha256:7b4d976b9e08176b2f7263e3b22f1d0cb9407d71686bf1c58a79a1728156e26d";
+          image = "ghcr.io/immich-app/postgres:19-vectorchord1.5.0@sha256:7b4d976b9e08176b2f7263e3b22f1d0cb9407d71686bf1c58a79a1728156e26d";
           autoStart = true;
           userNS = "keep-id:uid=999,gid=999";
           dropCapabilities = [ "ALL" ];
