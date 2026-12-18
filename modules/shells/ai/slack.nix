@@ -3,7 +3,7 @@
   # that uses the user's Slack browser session (xoxc/xoxd tokens). Slack's official
   # remote MCP cannot take these tokens. The tokens are sops secrets exposed as env
   # vars: shells get them from home.sessionVariables (`$(cat ...)` at login), and the
-  # Lima VM (workmux-sandbox.nix) gets them by name through `env_passthrough`.
+  # Lima VM (workmux/sandbox.nix) gets them by name through `env_passthrough`.
   flake.modules.homeManager.mcp-slack =
     hmArgs@{ lib, ... }:
     let
