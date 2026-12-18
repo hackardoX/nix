@@ -23,7 +23,7 @@
     {
       imports = [
         {
-          # Other modules add to the generated config (workmux-sandbox.nix).
+          # Other modules add to the generated config (workmux/sandbox.nix).
           options.programs.workmux.settings = lib.mkOption {
             inherit (pkgs.formats.yaml { }) type;
             default = { };
@@ -40,7 +40,7 @@
       ];
 
       programs.workmux.settings = {
-        # Without the sandbox module (workmux-sandbox.nix) panes run OpenCode on the host.
+        # Without the sandbox module (workmux/sandbox.nix) panes run OpenCode on the host.
         agent = lib.mkDefault "opencode2";
         base_branch = "auto";
         merge_strategy = "rebase";
