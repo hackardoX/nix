@@ -21,6 +21,7 @@ in
       backup = "backup.${domain}";
     };
     ports = {
+      alertmanager = 1093;
       authelia = 1024;
       backup = 2100;
       beszel = 2000;
