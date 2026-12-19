@@ -195,7 +195,7 @@ in
         services.podman.networks.tandoor.driver = "bridge";
 
         services.podman.containers.tandoor-db = {
-          image = "docker.io/library/postgres:16.16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811";
+          image = "docker.io/library/postgres:19.0@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6";
           autoStart = true;
           userNS = "keep-id:uid=999,gid=999";
           dropCapabilities = [ "ALL" ];
