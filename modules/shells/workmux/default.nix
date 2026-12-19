@@ -7,7 +7,7 @@
         inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.workmux.overrideAttrs
           (old: rec {
             # PR raine/workmux#396, built from the fork's branch.
-            version = "0.1.288";
+            version = "0.1.289";
             src = inputs.workmux-devenv;
             cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
               inherit src;
