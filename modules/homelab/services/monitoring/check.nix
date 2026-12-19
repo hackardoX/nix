@@ -1,6 +1,6 @@
 { config, lib, ... }:
 let
-  inherit (config.flake.lib) monitoring;
+  inherit (config.flake.meta) monitoring;
 
   # Grafana fills these in at query time. The checks below replace them with
   # values that keep the query valid.
@@ -67,6 +67,7 @@ in
               pkgs.prometheus.cli
               pkgs.grafana-loki
               pkgs.grafana-alloy
+              pkgs.dbip-country-lite
             ];
           }
           ''
@@ -80,7 +81,10 @@ in
 
             loki -config.file=${pkgs.writeText "loki.yml" (builtins.toJSON monitoring.lokiConfig)} -verify-config
 
-            alloy validate ${pkgs.writeText "config.alloy" monitoring.alloyConfig}
+            # The GeoIP stage opens its database on load.
+            sed "s#${monitoring.geoipDbPath}#${pkgs.dbip-country-lite}/share/dbip/dbip-country-lite.mmdb#" \
+              ${pkgs.writeText "config.alloy" monitoring.alloyConfig} > config.alloy
+            alloy validate config.alloy
 
             builtins='${builtins.toJSON grafanaBuiltins}'
             for f in ${lib.concatStringsSep " " (lib.attrValues dashboards)}; do

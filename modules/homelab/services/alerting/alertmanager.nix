@@ -7,9 +7,9 @@ let
   alertingGroup = "alerting";
   alertingAppDir = "/var/lib/podman/alerting";
 
-  alertmanagerHostPort = 9093;
+  alertmanagerHostPort = config.flake.meta.reverse-proxy.ports.alertmanager;
   alertmanagerContainerPort = 9093;
-  alertmanagerNtfyHostPort = 8000;
+  # Not published: only Alertmanager reaches it.
   alertmanagerNtfyContainerPort = 8000;
 
 in
@@ -22,7 +22,6 @@ in
       extraGroups = [
         "podman"
         "homelab-users"
-        "rclone"
       ];
       createHome = true;
       home = "/var/lib/${alertingUser}";
@@ -46,23 +45,15 @@ in
     ];
 
     home-manager.users.${alertingUser} = {
-      services.rclone.remotes = [ "koofr" ];
       home.username = alertingUser;
       home.stateVersion = "26.05";
       imports = with config.flake.modules.homeManager; [
         base
         homelab-alerting
-        backup
         podman-secrets
         homelab-beszel-agent
       ];
       services.homelab-beszel-agent.port = config.flake.meta.reverse-proxy.ports.beszel-agent-alerting;
-    };
-
-    sops.secrets."alerting/backup_encryption_key" = {
-      owner = alertingUser;
-      group = alertingGroup;
-      mode = "0640";
     };
   };
 
@@ -166,24 +157,16 @@ in
           graphroot = "${alertingAppDir}/containers"
         '';
 
-        services.backup.jobs.alertmanager = {
-          paths = [ "${alertingAppDir}/alertmanager/data" ];
-          schedule = "weekly";
-          retention = "extended";
-          providers = [ "koofr" ];
-          encryptionKey = osConfig.sops.secrets."alerting/backup_encryption_key".path;
-        };
-
         services.podman.enable = true;
         services.podman.networks.alerting.driver = "bridge";
 
         services.podman.containers.alertmanager = {
-          image = "prom/alertmanager:v0.35.1";
+          image = "docker.io/prom/alertmanager:v0.35.1";
           autoStart = true;
           userNS = "keep-id:uid=65534,gid=65534";
           network = [ "alerting.network" ];
           networkAlias = [ "alertmanager" ];
-          ports = [ "${toString alertmanagerHostPort}:${toString alertmanagerContainerPort}" ];
+          ports = [ "127.0.0.1:${toString alertmanagerHostPort}:${toString alertmanagerContainerPort}" ];
           environment.TZ = osConfig.time.timeZone;
           volumes = [
             "${alertingAppDir}/alertmanager/data:/alertmanager"
@@ -196,7 +179,10 @@ in
               After = [ "systemd-tmpfiles-setup.service" ];
               Wants = [ "systemd-tmpfiles-setup.service" ];
             };
-            Container.NoNewPrivileges = true;
+            Container = {
+              LogDriver = "journald";
+              NoNewPrivileges = true;
+            };
           };
         };
 
@@ -208,7 +194,6 @@ in
           group = "%G";
           network = [ "alerting.network" ];
           networkAlias = [ "alertmanager-ntfy" ];
-          ports = [ "${toString alertmanagerNtfyHostPort}:${toString alertmanagerNtfyContainerPort}" ];
           environment.TZ = osConfig.time.timeZone;
           volumes = [
             "${alertmanagerNtfyConfig}:/etc/config.yml:ro"
