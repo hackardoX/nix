@@ -29,8 +29,13 @@
               zellij action close-pane --pane-id "terminal_$id" || true
             done < <(jq -r '.[].id' <<<"$panes")
 
+            # Start in the cwd of the focused pane of this tab.
+            cwd=$(zellij action list-panes --json |
+              jq -r --argjson tab "$tab" \
+                'first(.[] | select(.is_plugin == false and .is_focused and .tab_id == $tab) | .pane_cwd) // empty')
+
             exec zellij action new-pane --floating --close-on-exit --name "$name" \
-              --x 5% --y 5% --width 90% --height 90% -- "$@"
+              ''${cwd:+--cwd "$cwd"} --x 5% --y 5% --width 90% --height 90% -- "$@"
           '';
         })
       ];
