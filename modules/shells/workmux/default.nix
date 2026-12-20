@@ -40,7 +40,6 @@
       ];
 
       programs.workmux.settings = {
-        # Without the sandbox module (workmux/sandbox.nix) panes run OpenCode on the host.
         agent = lib.mkDefault "opencode2";
         base_branch = "auto";
         merge_strategy = "rebase";
