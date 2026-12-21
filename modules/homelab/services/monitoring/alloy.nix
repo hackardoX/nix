@@ -83,6 +83,16 @@ let
       forward_to = [loki.write.default.receiver]
 
       stage.match {
+        selector = `{container=~".+"}`
+
+        stage.multiline {
+          firstline     = `^(\d{4}-\d{2}-\d{2}|\[|\{|::|\d{1,3}\.\d{1,3}\.|(TRACE|DEBUG|INFO|WARN(ING)?|ERROR|FATAL|CRITICAL|PANIC)\b)`
+          max_lines     = 200
+          max_wait_time = "3s"
+        }
+      }
+
+      stage.match {
         selector = `{unit="caddy.service"} |= "http.log.access"`
 
         stage.json {
