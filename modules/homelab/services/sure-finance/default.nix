@@ -90,6 +90,7 @@ in
         homelab-docker-socket-proxy
         homelab-beszel-agent
         homelab-sure-finance
+        homelab-sure-finance-finpension
       ];
       home.username = sureFinanceUser;
       home.stateVersion = "26.05";
@@ -146,6 +147,22 @@ in
         group = sureFinanceGroup;
       };
       "sure-finance/active_record_key_derivation_salt" = {
+        owner = sureFinanceUser;
+        group = sureFinanceGroup;
+      };
+      "sure-finance/finpension_mobile" = {
+        owner = sureFinanceUser;
+        group = sureFinanceGroup;
+      };
+      "sure-finance/finpension_password" = {
+        owner = sureFinanceUser;
+        group = sureFinanceGroup;
+      };
+      "sure-finance/finpension_totp_secret" = {
+        owner = sureFinanceUser;
+        group = sureFinanceGroup;
+      };
+      "sure-finance/sure_api_key" = {
         owner = sureFinanceUser;
         group = sureFinanceGroup;
       };

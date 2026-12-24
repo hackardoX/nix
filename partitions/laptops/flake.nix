@@ -36,10 +36,11 @@
       url = "github:DietrichGebert/ponytail";
       flake = false;
     };
-    # PR raine/workmux#396 (devenv toolchain for the Lima sandbox). Drop this input and the override
-    # in modules/shells/workmux/default.nix once it is released in llm-agents.
+    # PR raine/workmux#396 (devenv toolchain for the Lima sandbox) plus `sandbox.private_paths`. Drop
+    # this input and the override in modules/shells/workmux/default.nix once both are released in
+    # llm-agents.
     workmux-devenv = {
-      url = "github:hackardoX/workmux?ref=sandbox/lima-devenv-toolchain";
+      url = "github:hackardoX/workmux?ref=sandbox/mount";
       flake = false;
     };
     superpowers = {
