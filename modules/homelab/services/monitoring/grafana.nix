@@ -150,7 +150,7 @@ in
       ];
 
       services.podman.containers.grafana = {
-        image = "docker.io/grafana/grafana:13.4.0";
+        image = "docker.io/grafana/grafana:13.4.1";
         autoStart = true;
         userNS = "keep-id:uid=472,gid=0";
         network = [ "pasta:-T,${toString prometheusPort},-T,${toString lokiPort}" ];
