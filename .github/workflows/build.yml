@@ -38,9 +38,12 @@ jobs:
           extra-conf: |-
             extra-experimental-features = pipe-operators
       - uses: DeterminateSystems/magic-nix-cache-action@v14
+        with:
+          diagnostic-endpoint: ""
       - uses: cachix/cachix-action@v17
         with:
           name: hackardo
           authToken: "${{ secrets.CACHIX_GITHUB_ACTION_TOKEN }}"
+          skipPush: ${{ github.event_name == 'pull_request' }}
       - name: Build ${{ matrix.name }}
         run: nix build .#checks.${{ matrix.system }}."${{ matrix.check }}" --print-build-logs
