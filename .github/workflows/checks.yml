@@ -15,7 +15,7 @@ jobs:
         include:
           - os: ubuntu-26.04-arm
             system: aarch64-linux
-          - os: macos-latest
+          - os: blacksmith-6vcpu-macos-26
             system: aarch64-darwin
     steps:
       - uses: actions/checkout@v7

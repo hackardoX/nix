@@ -13,11 +13,11 @@ jobs:
       matrix:
         include:
           - name: Andrea-MacBook-Air-CI
-            os: macos-latest
+            os: blacksmith-6vcpu-macos-26
             check: configurations/darwin/Andrea-MacBook-Air-CI
             system: aarch64-darwin
           - name: Proton-MacBook-Pro-CI
-            os: macos-latest
+            os: blacksmith-6vcpu-macos-26
             check: configurations/darwin/Proton-MacBook-Pro-CI
             system: aarch64-darwin
           - name: HomeLab-CI
