@@ -33,6 +33,19 @@
       addLabels: ["major"],
     },
     {
+      description: "Auto-merge everything except major updates (GitHub native auto-merge, waits for required checks)",
+      matchUpdateTypes: [
+        "minor",
+        "patch",
+        "pin",
+        "pinDigest",
+        "digest",
+        "bump",
+      ],
+      automerge: true,
+      automergeStrategy: "rebase",
+    },
+    {
       matchUpdateTypes: ["minor"],
       addLabels: ["minor"],
     },
