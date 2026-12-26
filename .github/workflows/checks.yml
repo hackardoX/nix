@@ -28,6 +28,8 @@ jobs:
           extra-conf: |-
             extra-experimental-features = pipe-operators
       - uses: DeterminateSystems/magic-nix-cache-action@v14
+        with:
+          diagnostic-endpoint: ""
       - uses: cachix/cachix-action@v17
         with:
           name: hackardo
