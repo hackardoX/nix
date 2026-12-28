@@ -1,5 +1,7 @@
 { lib, config, ... }:
 {
+  perSystem.treefmt.programs.ruff.enable = true;
+
   flake.modules.nixvim.dev =
     { pkgs, ... }:
     {

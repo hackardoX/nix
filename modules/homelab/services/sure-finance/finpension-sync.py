@@ -19,7 +19,8 @@ AUTH = "https://accounts.finpension.ch/api"
 # Coarse to fine: finer ranges (daily) override coarser ones (weekly) per date.
 RANGES = ("MAX", "1Y", "3M", "1M")
 
-cfg = json.load(open(os.environ["FINPENSION_SYNC_CONFIG"]))
+with open(os.environ["FINPENSION_SYNC_CONFIG"]) as config_file:
+    cfg = json.load(config_file)
 finpension_headers = {
     "Origin": "https://app.finpension.ch",
     "User-Agent": "Mozilla/5.0 (compatible; sure-finance-sync)",
@@ -29,7 +30,8 @@ finpension_headers = {
 
 
 def secret(env):
-    return open(os.environ[env]).read().strip()
+    with open(os.environ[env]) as secret_file:
+        return secret_file.read().strip()
 
 
 def call(method, url, body=None, headers=None):
