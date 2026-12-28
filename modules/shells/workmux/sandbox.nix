@@ -297,12 +297,7 @@
         [ -z "$AGENT_GITLAB_TOKEN" ] || export GITLAB_TOKEN="$AGENT_GITLAB_TOKEN"
         exec "$HOME/.local/share/workmux-tools/glab/bin/glab" "$@"
         EOF
-        # The package only ships opencode2. The workmux agent runs `opencode`, standalone.
-        cat > "$HOME/.local/bin/opencode" <<'EOF'
-        #!/bin/sh
-        exec "$HOME/.local/bin/opencode2" --standalone "$@"
-        EOF
-        chmod +x "$HOME/.local/bin/gh" "$HOME/.local/bin/glab" "$HOME/.local/bin/opencode"
+        chmod +x "$HOME/.local/bin/gh" "$HOME/.local/bin/glab"
 
         # OPENCODE_DB points here: a database per VM, never shared with the host or another VM.
         sudo install -d -o "$(id -u)" -g "$(id -g)" /var/lib/opencode
@@ -342,7 +337,7 @@
               mv "$seed.tmp" "$seed"
             fi
           fi
-          workmux sandbox agent "$@"
+          workmux sandbox agent -- opencode2 --standalone "$@"
         '';
       };
     in
@@ -379,20 +374,25 @@
 
       programs.workmux.settings = {
         # The toolchain below wraps the agent in `devenv shell` or `nix develop` per pane, so
-        # OpenCode must run standalone (the `opencode` wrapper in the provisioning): its shared
-        # service would keep the environment (and the DEVENV_ROOT) of whichever pane started it,
-        # for every other worktree.
-        agent = "opencode";
+        # OpenCode must run standalone: its shared service would keep the environment (and the
+        # DEVENV_ROOT) of whichever pane started it, for every other worktree. The host keeps the
+        # shared service (`agents.opencode`, default.nix). A sandboxed project selects this entry
+        # with `agent: opencode-vm` in its .workmux.yaml (or `-a opencode-vm`), and the
+        # `opencode-sandbox` launcher runs it directly.
+        agents.opencode-vm = {
+          command = "opencode2";
+          args = [ "--standalone" ];
+          type = "opencode";
+        };
         sandbox = {
-          enabled = true;
+          enabled = false;
           backend = "lima";
           # devbox.json, devenv.nix (also in a parent directory, up to the checkout root), then
           # flake.nix. Needs the workmux of PR raine/workmux#396 (see modules/shells/workmux/default.nix).
           toolchain = "auto";
-          # Run on the host, in the project's own devenv shell, so the Mac `node_modules` is used
-          # and the VM never touches it (husky hooks and `pnpm <script>` both go through the shim).
-          # Global-only. The command runs outside the sandbox, as you.
-          host_commands = [ "pnpm" ];
+          private_paths = [
+            "**/node_modules"
+          ];
           # Names only: the values come from the environment workmux runs in.
           env_passthrough = [
             config.flake.meta.aiProviders.lumo.apiKeyEnv

@@ -6,12 +6,12 @@
       workmux =
         inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.workmux.overrideAttrs
           (old: rec {
-            # PR raine/workmux#396, built from the fork's branch.
-            version = "0.1.289";
+            # PR raine/workmux#396 and private_paths, built from the fork's branch.
+            version = "0.1.290";
             src = inputs.workmux-devenv;
             cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
               inherit src;
-              hash = "sha256-ICKSurdWf7MwZ07Pv56+5hxH8dXHkUNAXeGUToKPHrQ=";
+              hash = "sha256-C8dolDH3C/tWvQV0vQvvaYmy8jjVJ2EVdoGVfNwzrpo=";
             };
             # Skip the failing upstream test suite.
             postPatch = (old.postPatch or "") + ''
@@ -40,7 +40,14 @@
       ];
 
       programs.workmux.settings = {
-        agent = lib.mkDefault "opencode2";
+        agent = lib.mkDefault "opencode";
+        # `type` gives the `opencode2` binary the OpenCode profile (status tracking, --prompt,
+        # --continue), which workmux otherwise picks from the executable's name.
+        agents.opencode = {
+          command = "opencode2";
+          type = "opencode";
+        };
+        auto_name.command = "opencode2 run";
         base_branch = "auto";
         merge_strategy = "rebase";
         nerdfont = true;
