@@ -13,7 +13,7 @@ let
   hosts = config.flake.meta.reverse-proxy.hosts;
   domain = config.flake.meta.reverse-proxy.domain;
   reverseProxyPort = config.flake.meta.reverse-proxy.ports.dawarich;
-  dawarichImage = "docker.io/freikin/dawarich:1.26.4@sha256:6c74f72f8739360f1df153febeb0b9e4151d245d618eaedbc5225d467d578742";
+  dawarichImage = "docker.io/freikin/dawarich:1.26.6@sha256:6e2e6211595dc6c093c89395292fc850206ad88b569bbeb85806679ff3817c18";
   dawarichPort = 3000;
   dawarichDbName = "dawarich";
   dawarichDbUser = "dawarich";
